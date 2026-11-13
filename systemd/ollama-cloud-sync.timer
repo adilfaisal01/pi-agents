@@ -1,0 +1,12 @@
+[Unit]
+Description=Daily refresh of Pi's ollama-cloud model list
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=30m
+# Catch up after the machine was off when the last daily run was due.
+Persistent=true
+Unit=ollama-cloud-sync.service
+
+[Install]
+WantedBy=timers.target

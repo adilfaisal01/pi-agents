@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ollama-cloud-sync"
+version = "0.1.0"
+description = "Keep Pi's ollama-cloud provider block in models.json in sync with the models Ollama Cloud serves."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+ollama-cloud-sync = "ollama_cloud_sync.cli:entrypoint"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]

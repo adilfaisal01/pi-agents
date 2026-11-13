@@ -1,0 +1,15 @@
+#!/bin/sh
+# Run ollama-cloud-sync from its checkout, even when this file is a symlink.
+set -eu
+
+self=$0
+while [ -L "$self" ]; do
+	target=$(readlink "$self")
+	case $target in
+	/*) self=$target ;;
+	*) self=$(dirname "$self")/$target ;;
+	esac
+done
+root=$(CDPATH= cd -- "$(dirname "$self")/.." && pwd)
+
+PYTHONPATH="$root/src${PYTHONPATH:+:$PYTHONPATH}" exec "${PYTHON:-python3}" -m ollama_cloud_sync "$@"
