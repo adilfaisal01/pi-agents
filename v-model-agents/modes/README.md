@@ -54,6 +54,39 @@ a menu, `/mode <name>` switches, `--agent-mode <name>` starts a session already 
 The mode persists per session and is restored on resume; a brand-new session enters
 `config.default`.
 
+## Mode colours
+
+The badge, the footer status and the prompt box's accent bar are painted with a **theme token**,
+not a hex value: `Theme.fg()` resolves the name through the active theme and throws `Unknown
+theme color: <name>` for anything else, and a theme rejects custom keys under `colors`, so only
+pi's documented tokens exist. pi ships four semantic foreground tokens and this package ships
+five modes:
+
+| mode | token | what that token is for |
+| --- | --- | --- |
+| `oracle` | `accent` | pi's own accent |
+| `plan` | `warning` | caution |
+| `build` | `mdListBullet` | markdown list bullets |
+| `yolo` | `error` | danger |
+| `forge` | `customMessageLabel` | labels on custom-message blocks |
+
+`build` and `forge` borrow the two content tokens with the smallest visual footprint, which
+means **the theme decides their hue**. In pi's shipped `dark` theme both resolve to violet, so
+they read alike there; on a theme with a wider palette they differ. To make them deliberate,
+add two variables to your theme and point those tokens at them (pi hot-reloads the active user
+theme, `~/.pi/agent/themes/<name>.json`):
+
+```json
+"vars":   { "modePurple": "#b98cff", "modeTeal": "#4fd1c5" },
+"colors": { "mdListBullet": "modePurple", "customMessageLabel": "modeTeal" }
+```
+
+Those two lines go inside the existing theme object — a theme is validated whole, so replace
+its `vars`/`colors` entries rather than shipping a file with only these keys. If you would
+rather not repaint list bullets and custom-message labels at all, set `color` per mode in
+`~/.pi/agent/agent-modes.json`: the override layer beats `config.json` and survives
+`pi update`.
+
 ## The plan is the todo list
 
 `plan` records a plan as `todo` items — one per step, subject dated (`YYYY-MM-DD · step`),
@@ -146,7 +179,7 @@ direction, so neither package depends on the other:
 
 | channel | direction | payload |
 | --- | --- | --- |
-| `agent-modes:state` | this extension → any listener | `{ name, label, badge, color }`, or `null` for no mode. `color` is a theme token (`accent`, `success`, …), not an ANSI string |
+| `agent-modes:state` | this extension → any listener | `{ name, label, badge, color }`, or `null` for no mode. `color` is a theme token (`accent`, `success`, `mdListBullet`, …), never an ANSI string or a hex — see [Mode colours](#mode-colours) |
 | `agent-modes:query` | any listener → this extension | ignored; the answer is the current state, published on `agent-modes:state` |
 | `agent-modes:display` | any listener → this extension | `{ claimant, drawing }`: the listener draws the mode itself (`drawing: true`) or stops (`false`) |
 

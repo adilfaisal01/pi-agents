@@ -64,7 +64,7 @@
     "build": {
       "label": "build",
       "badge": "\ud83d\udd28 build",
-      "color": "success",
+      "color": "mdListBullet",
       "tools": [
         "read",
         "grep",
@@ -110,7 +110,7 @@
     "forge": {
       "label": "forge",
       "badge": "\u2692\ufe0f forge",
-      "color": "success",
+      "color": "customMessageLabel",
       "tools": [
         "read",
         "grep",

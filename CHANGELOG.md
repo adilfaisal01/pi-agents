@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.6] - 2026-11-28
+
+- **`build` and `forge` no longer share one colour.** Both were `success`, so the badge and the
+  prompt box's accent bar could not tell the two working modes apart. The five modes now map to
+  five tokens: `oracle` → `accent`, `plan` → `warning`, `build` → `mdListBullet`, `yolo` →
+  `error`, `forge` → `customMessageLabel`.
+- **The last two borrow content tokens, because a theme is the only palette available.** A mode
+  colour has to be a theme token: `Theme.fg()` resolves the name through the active theme and
+  throws `Unknown theme color`, and a theme rejects custom keys under `colors`, so a hex value
+  or a private token is not an option. pi ships four semantic foreground tokens and this package
+  ships five modes, so `build` and `forge` take the two content tokens with the smallest visual
+  footprint — markdown list bullets and custom-message labels — and the theme decides the hue.
+  In pi's shipped `dark` theme both resolve to violet and read alike; a theme with a wider
+  palette separates them. `v-model-agents/modes/README.md` has the recipe for defining the two
+  hues as theme variables, and for taking the modes back off those tokens in
+  `~/.pi/agent/agent-modes.json` if repainting bullets and labels is unwanted.
+
 ## [0.2.5] - 2026-11-28
 
 - **Nothing in the shipped tree points at the author's machine, and an install needs no second

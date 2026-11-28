@@ -135,7 +135,10 @@ const DEFAULTS: Config = {
 		build: {
 			label: "build",
 			badge: "🔨 build",
-			color: "success",
+			// The five modes need five distinct colours and pi ships four semantic ones
+			// (accent / warning / success / error), so build and forge borrow content tokens and
+			// let the theme decide the hue. See "Mode colours" in README.md.
+			color: "mdListBullet",
 			tools: ["read", "grep", "find", "ls", "edit", "write", "todo", "bash", "mcp__github"],
 			writeDeny: ["tests", "conftest.py", "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg"],
 			bash: "all",
