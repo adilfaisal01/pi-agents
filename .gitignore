@@ -1,5 +1,8 @@
 # Node
 node_modules/
+# The linked pi type packages (prepare-types.sh) are symlinks, which the trailing-slash
+# form above does not match; both spellings are needed.
+node_modules
 
 # Python
 __pycache__/

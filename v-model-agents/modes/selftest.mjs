@@ -37,7 +37,23 @@ const ok = (name, cond, detail = "") => {
 function makePi(state) {
 	const handlers = new Map();
 	const shortcuts = new Map();
+	// pi.events: the shared bus other extensions listen on; recorded so the test can read what
+	// this extension published, and can play the other side of a query.
+	const busHandlers = new Map();
+	const events = {
+		on: (channel, fn) => {
+			const list = busHandlers.get(channel) ?? [];
+			list.push(fn);
+			busHandlers.set(channel, list);
+			return () => {};
+		},
+		emit: (channel, data) => {
+			(state.bus ??= []).push({ channel, data });
+			for (const fn of busHandlers.get(channel) ?? []) fn(data);
+		},
+	};
 	const pi = {
+		events,
 		on: (name, fn) => handlers.set(name, fn),
 		registerFlag() {},
 		registerCommand() {},
@@ -81,13 +97,13 @@ function makePi(state) {
 			getAvailable: () => [],
 		},
 		ui: {
-			setStatus() {},
+			setStatus: (key, text) => (state.statuses ??= []).push({ key, text }),
 			notify: (msg, level) => state.toasts.push({ msg, level }),
 			theme: { fg: (_c, s) => s },
 			select: async () => undefined,
 		},
 	};
-	return { pi, ctx, handlers, shortcuts };
+	return { pi, ctx, handlers, shortcuts, events };
 }
 
 // A throwaway git repo so the drift audit has a real tree to snapshot.
@@ -135,8 +151,10 @@ const state = {
 	messages: [],
 	toasts: [],
 	sessionEntries: [],
+	bus: [],
+	statuses: [],
 };
-const { pi, ctx, handlers, shortcuts } = makePi(state);
+const { pi, ctx, handlers, shortcuts, events } = makePi(state);
 const ext = await import(path.join(HERE, "index.ts"));
 ext.default(pi);
 
@@ -153,6 +171,23 @@ ok(
 );
 ok("oracle has no write tools", !state.active.includes("edit") && !state.active.includes("write"));
 ok("oracle keeps read-only extensions", state.active.includes("memory_search") && state.active.includes("read"));
+
+// A prompt box cannot read this extension's state, so the mode is published on pi.events.
+const published = state.bus.filter((e) => e.channel === "agent-modes:state").at(-1)?.data;
+ok(
+	"a switch publishes the mode on the bus",
+	published?.name === "oracle" && published?.color === "accent",
+	JSON.stringify(published),
+);
+ok(
+	"the published badge and label are the mode's own",
+	published?.badge?.includes("oracle") && published?.label === "oracle",
+	JSON.stringify(published),
+);
+state.bus.length = 0;
+events.emit("agent-modes:query", undefined);
+const answer = state.bus.filter((e) => e.channel === "agent-modes:state").at(-1)?.data;
+ok("a query is answered with the current mode", answer?.name === "oracle", JSON.stringify(answer));
 
 // The contract is a system-prompt SECTION, so pi can diff it and patch only that
 // section on a switch, keeping the model's cached prefix and pi's own tool-change
@@ -284,6 +319,8 @@ ok(
 	state.entries.at(-1)?.data?.mode === "forge",
 	JSON.stringify(state.entries.map((e) => e.data?.mode)),
 );
+const republished = state.bus.filter((e) => e.channel === "agent-modes:state").at(-1)?.data;
+ok("every switch republishes the mode", republished?.name === "forge", JSON.stringify(republished));
 await shortcuts.get("ctrl+1").handler(ctx); // back to oracle
 await tick();
 state.messages.length = 0;
@@ -608,6 +645,39 @@ const drifted = await result("audit-2");
 ok("tracked-file change is reported", Boolean(drifted), "no audit appended");
 ok("audit names the file", String(drifted?.content?.at(-1)?.text ?? "").includes("src/app.py"));
 ok("audit raises a toast", state.toasts.some((t) => t.level === "warning"));
+
+// The mode is drawn once. A prompt box claims the display, so the footer status steps aside —
+// but the mode is still published on the bus. With no claim (RPC, print) nothing else can draw
+// it, so the footer status stays and remains the only place the mode appears there.
+events.emit("agent-modes:display", { claimant: "prompt-box", drawing: true });
+const claimedBefore = state.statuses.length;
+await shortcuts.get("ctrl+3").handler(ctx); // build
+await tick();
+ok(
+	"a claim from the box drops the footer status",
+	state.statuses.at(-1)?.text === undefined,
+	JSON.stringify(state.statuses.at(-1)),
+);
+ok(
+	"the claimed mode is still published on the bus",
+	state.bus.filter((e) => e.channel === "agent-modes:state").at(-1)?.data?.name === "build",
+	JSON.stringify(state.bus.at(-1)?.data),
+);
+ok("a claimed switch writes no status text", state.statuses.length > claimedBefore);
+events.emit("agent-modes:display", { claimant: "prompt-box", drawing: false });
+await shortcuts.get("ctrl+1").handler(ctx); // oracle
+await tick();
+ok(
+	"releasing the claim brings the footer status back",
+	String(state.statuses.at(-1)?.text).includes("oracle"),
+	JSON.stringify(state.statuses.at(-1)),
+);
+events.emit("agent-modes:display", { drawing: true });
+ok(
+	"a malformed claim is ignored rather than read as a release",
+	String(state.statuses.at(-1)?.text).includes("oracle"),
+	JSON.stringify(state.statuses.at(-1)),
+);
 
 process.chdir(startCwd);
 rmSync(repo.dir, { recursive: true, force: true });

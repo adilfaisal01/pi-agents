@@ -9,6 +9,7 @@ architect workflow (five skills, four role contracts).
 | [`v-model-agents/`](v-model-agents/) | Agent modes as a pi package (oracle / plan / build / yolo / forge), plus the optional V-model discipline: rows-and-waves gate, freeze/pin, lock-check |
 | [`code-review-swarm/`](code-review-swarm/) | Two-model parallel code review; emits one SEV1–SEV4 table |
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
+| [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) |
 | [`review-lanes/`](review-lanes/) | Lane provisioning: a checkout at a commit, and proof the code it ran came from there |
 | [`review-gate/`](review-gate/) | `swarm-gate`: turns the swarm into an exit code, with a loop guard and a round budget |
 | [`forge/`](forge/README.md) | The shinro-forge architect workflow as a pi package surface: the `clarify`, `spec-authoring`, `decompose`, `forge-review` and `forge-workflow` skills, plus the `architect` / `builder` / `spec-reviewer` / `disposition` role contracts |

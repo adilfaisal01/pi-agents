@@ -1,7 +1,10 @@
 # pi-agents — agent and workflow tooling
 
 One repo, per-prefix `git subtree add`: `v-model-agents/`, `code-review-swarm/`,
-`pi-subagent/`, `review-lanes/`, `review-gate/`.
+`pi-subagent/`, `review-lanes/`, `review-gate/`. One deliberate exception: `pi-tui-prompt-box/`
+is a **fork** of a third-party pi package, not a subtree — it exists so the agent mode can be
+drawn inside the prompt box, and it is consumed as a path package (`pi install <path>`), never
+as a release artifact of this repo.
 
 **Distributed as a git tag**, not a registry: consumers install
 `pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z`, so a release is a version bump,
@@ -33,3 +36,16 @@ rather than carried in this checkout — `vault-personal` MCP or `rg`:
 - Standalone tooling gets its OWN repo; this one stays the workflow-discipline repo.
 - Agent `.md` files live in `~/.pi/agent/agents`, not here.
 - Settings packages point at three prefixes (review-lanes is a script).
+
+## The two TUI packages talk over `pi.events`
+
+`v-model-agents` (producer) and `pi-tui-prompt-box` (consumer) must not import each other.
+Channels: `agent-modes:state` (mode payload or `null`), `agent-modes:query` (ask for the
+current mode), `agent-modes:display` (`{claimant, drawing}` — the box draws it, so the footer
+status steps aside). Contracts: `v-model-agents/modes/README.md` and the fork's `README.md`.
+
+Trap: pi dispatches a lifecycle event by awaiting each extension's handlers **in install
+order**, so a claim sent from one extension's `session_start` cannot be seen by an earlier
+one in the same dispatch — a deferral inside one handler does not help, because the next
+handler has not run yet. Hence the consumer also clears the `agent-modes` status key it
+supersedes: pi keeps status keys in one namespace.

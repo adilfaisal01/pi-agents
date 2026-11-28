@@ -138,6 +138,34 @@ id is not available in your install, the switch is kept and a warning says where
 | switch notice | a `customType: "agent-modes"` message stating the new permissions and the tools gained/lost | (advisory; but a model that ignores it walks into a refusal) |
 | drift audit | tree snapshot around allowed `bash`, appended to the result | a command that quietly rewrites tracked files |
 
+## Showing the mode in the prompt box
+
+The mode is a harness fact, but a prompt box draws its own status line and cannot read this
+extension's state. Three channels on `pi.events` carry it across — no import in either
+direction, so neither package depends on the other:
+
+| channel | direction | payload |
+| --- | --- | --- |
+| `agent-modes:state` | this extension → any listener | `{ name, label, badge, color }`, or `null` for no mode. `color` is a theme token (`accent`, `success`, …), not an ANSI string |
+| `agent-modes:query` | any listener → this extension | ignored; the answer is the current state, published on `agent-modes:state` |
+| `agent-modes:display` | any listener → this extension | `{ claimant, drawing }`: the listener draws the mode itself (`drawing: true`) or stops (`false`) |
+
+It is published on every switch (from `updateStatus`, so the footer badge and the bus are
+never out of step) and again in answer to a query. The query exists because the bus does not
+replay and extension load order is not guaranteed: a consumer cannot rely on catching the
+first announcement, and asking is the only way to learn the mode a session started in. With
+no listener, all three channels are no-ops.
+
+The mode is **drawn once**. Once a listener claims the display, this extension drops its footer
+status — the box shows the mode itself — and the claim is what keeps RPC and print honest: there
+is no box there, nothing claims, and the status stays as the only place the mode appears. A
+claim is read as a capability, not a per-frame flag, so a malformed payload is ignored rather
+than treated as a release.
+
+`pi-agents/pi-tui-prompt-box` is the consumer this was written for: it shows the badge in
+the box status line, paints the accent bar in the mode's colour, and claims the display after
+installing its editor.
+
 ## What the model is told when the mode changes
 
 A switch is enforced by the harness — the tool schema changes, the guards refuse — but an

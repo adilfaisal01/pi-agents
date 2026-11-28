@@ -264,6 +264,46 @@ function loadPrompt(dir: string, mode: ModeConfig): string {
 const SECTION_TAG = "agent-mode";
 
 /**
+ * Event-bus channel carrying the active mode to other TUI extensions, so a prompt box can
+ * draw the mode without importing this one. Payload: `{ name, label, badge, color }`,
+ * or `null` when no mode is active. `color` is a theme token, not an ANSI string.
+ */
+const MODE_STATE_CHANNEL = "agent-modes:state";
+
+/**
+ * Channel a TUI extension emits to ask for the current mode. The bus does not replay, and
+ * extensions load in no guaranteed order, so the asker cannot rely on catching the first
+ * announcement; the answer is the same payload published on a switch.
+ */
+const MODE_QUERY_CHANNEL = "agent-modes:query";
+
+/**
+ * Channel a TUI extension reports on while it draws the mode itself — the prompt box does
+ * that. The footer status is then a second copy of the same fact, so it is cleared; with no
+ * claim, which is every RPC and print session, the status stays as the only place the mode
+ * is visible.
+ */
+const MODE_DISPLAY_CHANNEL = "agent-modes:display";
+
+/**
+ * A claim on the mode display, as published on `MODE_DISPLAY_CHANNEL`.
+ */
+interface DisplayClaim {
+	claimant: string;
+	drawing: boolean;
+}
+
+/**
+ * Tells a complete claim from anything else; a malformed payload is ignored rather than
+ * read as a release, so a broken publisher cannot silently take the footer status away.
+ */
+function isDisplayClaim(value: unknown): value is DisplayClaim {
+	if (typeof value !== "object" || value === null) return false;
+	const candidate = value as Partial<Record<keyof DisplayClaim, unknown>>;
+	return typeof candidate.claimant === "string" && typeof candidate.drawing === "boolean";
+}
+
+/**
  * The mode's write permission stated as a sentence. Used both in the prompt
  * contract and in the switch notice, so the two can never drift: a model that
  * is told its permissions twice had better be told the same thing twice.
@@ -608,6 +648,9 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 	let prompts = new Map<string, string>();
 	// bash toolCallId -> tracked-tree snapshot taken just before that command.
 	const pendingAudits = new Map<string, { snapshot: TreeSnapshot; mode: string }>();
+	// Set while another TUI extension draws the mode itself (the prompt box); the footer status
+	// is then a duplicate, and dropped. Claimed once per session by the box, released on reload.
+	let drawnElsewhere = false;
 
 	function refreshPrompts(): void {
 		prompts = new Map();
@@ -616,6 +659,18 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 		}
 	}
 	refreshPrompts();
+
+	// A prompt box has nothing to announce before the first mode, so it asks; answer with
+	// whatever is current (nothing yet is a valid answer, published as `null`).
+	pi.events.on(MODE_QUERY_CHANNEL, () => {
+		publishMode();
+	});
+
+	// Read from load time, so a box that claims during its own session start is honoured by the
+	// first mode this extension enters, whichever of the two starts first.
+	pi.events.on(MODE_DISPLAY_CHANNEL, (data) => {
+		if (isDisplayClaim(data)) drawnElsewhere = data.drawing;
+	});
 
 	function unique(names: string[]): string[] {
 		return [...new Set(names)];
@@ -636,8 +691,25 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 		return drop.size ? list.filter((t) => !drop.has(t)) : list;
 	}
 
-	function updateStatus(ctx: ExtensionContext): void {
+	function publishMode(): void {
 		if (!current) {
+			pi.events.emit(MODE_STATE_CHANNEL, null);
+			return;
+		}
+		const mode = config.modes[current];
+		pi.events.emit(MODE_STATE_CHANNEL, {
+			name: current,
+			label: mode?.label ?? current,
+			badge: mode?.badge ?? current,
+			color: mode?.color ?? "accent",
+		});
+	}
+
+	function updateStatus(ctx: ExtensionContext): void {
+		publishMode();
+		// The mode is drawn once: by the box when it claims it, by this footer status otherwise.
+		// Clearing an already-set status matters for a later claim, and for quitting a mode.
+		if (!current || drawnElsewhere) {
 			ctx.ui.setStatus("agent-modes", undefined);
 			return;
 		}
