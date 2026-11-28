@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Link the review lanes into pi's user agent directory.
 #
-# pi discovers skills from packages, but it has no package resource for agents:
-# agent definitions are only read from ~/.pi/agent/agents and the nearest
-# .pi/agents. So the lanes ship here as source and get symlinked in, which keeps
-# the checkout authoritative and the symlink a pointer rather than a copy.
+# Only for the standalone case: this directory installed as a package on its own, with no
+# bundle around it. In the @adilfaisal01/pi-agents bundle the root manifest declares
+# `pi.agents`, the `subagent` tool reads that key from the package it sits in, and the two
+# lanes are discovered as *package* agents — so there is nothing to link, and a symlink
+# placed here would outrank the package copy of the same name.
 #
 # Usage: scripts/install.sh [install|check|uninstall] [--force]
 

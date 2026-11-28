@@ -104,8 +104,21 @@ way to choose a model, because the `subagent` tool has no per-call model paramet
 
 ## Install
 
+As part of the bundle (what most people want):
+
 ```sh
-git clone <this repo> && cd code-review-swarm
+pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z
+```
+
+Nothing else. The bundle's root manifest declares `pi.agents`, which the `subagent` tool reads
+from the package at its own location, so the two lanes are discovered as package agents and
+`install.sh` is not needed. The skill and the `/review` prompt template load from `skills/`
+and `prompts/` in the same manifest.
+
+On its own — this directory installed as a package, with no bundle and no `subagent` tool to
+read `pi.agents` — the agents have nowhere to be discovered from, so link them in:
+
+```sh
 scripts/install.sh          # symlinks the two lanes into ~/.pi/agent/agents
 scripts/install.sh check    # verifies the links and that both model ids resolve here
 scripts/selftest.sh         # static checks: frontmatter, model ids, write_scope, contracts
@@ -113,16 +126,15 @@ scripts/selftest.sh --live  # + a real two-lane dispatch at tests/fixture/
 scripts/lane-prepare.sh prepare   # scope -> sha -> one worktree per lane (needs review-lanes)
 ```
 
-The **skill** and the **`/review` prompt template** load from this package's `skills/` and
-`prompts/` directories once the repo is installed as a pi package (it is one:
-`keywords: ["pi-package"]`, `pi.skills`, `pi.prompts`). The **agents** cannot: pi has no
-package resource for agent definitions, which are only read from `~/.pi/agent/agents` and the
-nearest `.pi/agents`. Hence `install.sh` — a symlink, so the checkout stays authoritative and
-editing a lane here takes effect immediately.
+A symlink placed in `~/.pi/agent/agents/` outranks the package copy of the same name, so a
+lane edited in a clone under `~/.pi/agent/git/…` loses to that symlink. Prefer the bundle
+install, or keep the symlink pointing at the copy you actually edit.
 
-Installing the package makes the checkout the single source of truth for the skill, so remove
-any copy at `~/.pi/agent/skills/code-review-swarm/`; `install.sh` warns rather than deleting
-it for you.
+Remove any copy at `~/.pi/agent/skills/code-review-swarm/`: the package is the single source
+of truth for the skill, and `install.sh` warns rather than deleting it for you.
+
+`scripts/install.sh check` and `selftest.sh` need only `pi` on `PATH` — they ask it to resolve
+the two model ids and dispatch nothing.
 
 ## Invoke it
 

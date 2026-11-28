@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.5] - 2026-11-28
+
+- **Nothing in the shipped tree points at the author's machine, and an install needs no second
+  step.** The fork's README told readers to install the prompt box from a hard-coded path inside
+  the author's checkout — a directory that exists on one computer and nowhere else — which is
+  exactly the shape 0.2.4 removed from the manifest. It now names the git install and `pi -e`
+  for working on the fork.
+- **The lane agents need no linking.** `code-review-swarm/scripts/install.sh` and the
+  `~/.pi/agent/agents/` symlinks it writes were documented as mandatory, on the grounds that pi
+  has no package resource for agent definitions. True of pi, wrong about this bundle: the root
+  manifest declares `pi.agents`, `pi-subagent/agents.ts` reads that key out of the manifest at
+  its own location, and the two lanes plus the four forge roles come back as *package* agents
+  from whatever copy pi installed. `install.sh` is now scoped to its real case — this directory
+  installed on its own, without the bundle and without the extension that reads the key — and
+  both READMEs say what a symlink in `~/.pi/agent/agents/` outranks.
+- `AGENTS.md` keeps its two maintainer references (the npm-release history, the two harness
+  notes) by name only, with no absolute path into one machine.
+
 ## [0.2.4] - 2026-11-28
 
 - **The prompt box ships in the package, so one install is the whole workspace.**

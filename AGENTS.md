@@ -11,15 +11,15 @@ here is consumed as a second, path-installed package.
 **Distributed as a git tag**, not a registry: consumers install
 `pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z`, so a release is a version bump,
 a `(docs): changelog for X.Y.Z` commit, a `vX.Y.Z` tag and a push — nothing else. The npm
-package `@adilfaisal01/pi-agents` is frozen at 0.1.1; its ritual and its traps are history in
-`/mnt/E/github-projects/pi-agents-npm-release.md`, and `.github/workflows/publish.yml` is
+package `@adilfaisal01/pi-agents` is frozen at 0.1.1; its ritual and its traps are history kept
+in a maintainer note outside this repository, and `.github/workflows/publish.yml` is
 dispatch-only.
 
 ## Read these before changing anything
 
-These two documents are harness knowledge, not repo knowledge, so they live in the
-personal vault (`/mnt/E/obsidian/personal/notes/`) and are pulled when needed
-rather than carried in this checkout — `vault-personal` MCP or `rg`:
+These two documents are harness knowledge, not repo knowledge, so the maintainer keeps them
+outside the checkout and reads them by name when they are needed — they are not part of this
+repository and nothing here depends on them:
 
 - `pi-runtime-notes.md` — model config and the ollama-cloud sync, subagent
   frontmatter and model rules, the MCP adapter, the corpus servers, TUI probe

@@ -78,7 +78,6 @@ One entry, the repository root — the same manifest the tag ships:
 
 ```bash
 pi install "$PWD"                       # modes + subagent + prompt box + skills + /review
-code-review-swarm/scripts/install.sh    # symlink the two lane agents into ~/.pi/agent/agents
 ```
 
 A checkout install loads the files as they are on disk, so an edit is live after `/reload`;
@@ -93,9 +92,13 @@ happy to keep: `"$PWD"` becomes an absolute entry. Pi also accepts a
 relative local path, resolved from the settings file that contains it — absolute is just
 the form that cannot be misread when the file moves.
 
-Agent definitions are the exception: pi has no package resource for them, which is why
-`install.sh` symlinks `review-correctness.md` and `review-quality.md` into
-`~/.pi/agent/agents/` (override the directory with `PI_AGENT_DIR`).
+Agent definitions need no install step either. The root manifest declares `pi.agents`, the
+`subagent` tool reads that key out of the package manifest at its own location, so
+`review-correctness`, `review-quality` and the four forge roles are discovered as *package*
+agents from the clone or the checkout. `code-review-swarm/scripts/install.sh` and the
+`~/.pi/agent/agents/` symlinks it writes exist for the other case — `code-review-swarm/`
+installed on its own, without the bundle and without that extension — and a symlink placed
+there outranks the package copy of the same name.
 
 Scripts, not packages — symlink them onto `PATH`:
 

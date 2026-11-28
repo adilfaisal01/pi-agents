@@ -83,11 +83,18 @@ borders — and the mode is then not visible in the TUI either.
 
 ## Install
 
-This fork is a path package, not a published one — install it from the checkout, or replace an
-`npm:pi-tui-prompt-box` entry in `~/.pi/agent/settings.json` `packages` with the path:
+This fork is not published on its own — it ships inside `@adilfaisal01/pi-agents`, so the box
+arrives with the rest of the workspace instead of as a second, path-installed package:
 
 ```bash
-pi install /mnt/E/github-projects/pi-agents/pi-tui-prompt-box   # or: pi -e .
+pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z   # one package, includes this fork
+```
+
+Working on the box itself, load it from disk for a session instead:
+
+```bash
+pi -e .                          # this fork alone
+pi -e ..                         # the whole package, the way an install sees it
 ```
 
 Typecheck it after changing it (`tsc` is not otherwise needed at runtime):
