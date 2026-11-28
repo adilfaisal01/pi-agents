@@ -9,7 +9,7 @@ architect workflow (five skills, four role contracts).
 | [`v-model-agents/`](v-model-agents/) | Agent modes as a pi package (oracle / plan / build / yolo / forge), plus the optional V-model discipline: rows-and-waves gate, freeze/pin, lock-check |
 | [`code-review-swarm/`](code-review-swarm/) | Two-model parallel code review; emits one SEV1–SEV4 table |
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
-| [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) |
+| [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) — shipped by this package, not installed separately |
 | [`review-lanes/`](review-lanes/) | Lane provisioning: a checkout at a commit, and proof the code it ran came from there |
 | [`review-gate/`](review-gate/) | `swarm-gate`: turns the swarm into an exit code, with a loop guard and a round budget |
 | [`forge/`](forge/README.md) | The shinro-forge architect workflow as a pi package surface: the `clarify`, `spec-authoring`, `decompose`, `forge-review` and `forge-workflow` skills, plus the `architect` / `builder` / `spec-reviewer` / `disposition` role contracts |
@@ -30,12 +30,14 @@ depends on where the checkout lives. Provenance and imported commits: [NOTICES.m
 ### From git — the supported channel
 
 ```bash
-pi install git:github.com/adilfaisal01/pi-agents@v0.2.1
+pi install git:github.com/adilfaisal01/pi-agents@v0.2.4
 ```
 
-That is one package: both extensions (the modes and the `subagent` tool), both skills, the
-`/review` template, the two review lane agents, and the five forge skills with their four
-role contracts. It is cloned to
+That is one package, and one entry in `pi list`: both extensions (the modes, the `subagent`
+tool, and the prompt box), both skills, the `/review` template, the two review lane agents,
+and the five forge skills with their four role contracts. Nothing is installed by path,
+including `pi-tui-prompt-box/` — the fork is declared in the manifest like the rest. It is
+cloned to
 `~/.pi/agent/git/github.com/adilfaisal01/pi-agents` and pinned to the tag — `pi update
 --extensions` reconciles the checkout but does not move a configured ref, so changing that
 number **is** the upgrade.
@@ -72,17 +74,22 @@ version this repo is at.
 
 ### From a checkout
 
-Pi packages:
+One entry, the repository root — the same manifest the tag ships:
 
 ```bash
-pi install "$PWD/v-model-agents"        # the modes (oracle / plan / build / yolo / forge)
-pi install "$PWD/code-review-swarm"     # the skill + /review template
-pi install "$PWD/pi-subagent"           # the subagent tool the lanes dispatch through
+pi install "$PWD"                       # modes + subagent + prompt box + skills + /review
 code-review-swarm/scripts/install.sh    # symlink the two lane agents into ~/.pi/agent/agents
 ```
 
+A checkout install loads the files as they are on disk, so an edit is live after `/reload`;
+the tagged install is a clone that only moves when `pi update --extensions` runs. Installing
+the subdirectories (`v-model-agents/`, `code-review-swarm/`, `pi-subagent/`,
+`pi-tui-prompt-box/`) as separate entries still works — Pi identifies a local package by its
+resolved absolute path, so they do not collide with the root — but you get four `pi list`
+entries for one workspace, and each extension loads once per entry that declares it.
+
 `pi install` records the declaration in `~/.pi/agent/settings.json`. Pass a path you are
-happy to keep: `"$PWD/v-model-agents"` becomes an absolute entry. Pi also accepts a
+happy to keep: `"$PWD"` becomes an absolute entry. Pi also accepts a
 relative local path, resolved from the settings file that contains it — absolute is just
 the form that cannot be misread when the file moves.
 

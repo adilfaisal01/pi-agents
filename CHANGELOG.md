@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.4] - 2026-11-28
+
+- **The prompt box ships in the package, so one install is the whole workspace.**
+  `pi-tui-prompt-box/` was the one directory left out of the manifest, consumed instead as a
+  second `pi install <path>` entry, so a machine that wanted the mode drawn inside its prompt
+  box carried four `pi list` entries pointing into this checkout. The root manifest now
+  declares `./pi-tui-prompt-box/src/index.ts` under `pi.extensions` and `files` carries its
+  source, licence and README, so
+  `pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z` gives both extensions, the three
+  skill roots, `/review`, the two review lane agents and the four forge role contracts, with
+  nothing installed by path. `scripts/check-manifest.mjs` already asserts every declared
+  extension is in the packed file list, so the fork's absence from a tarball now fails the
+  release check instead of surfacing as a missing prompt box after an upgrade.
+- **The fork is still a fork.** `pi-tui-prompt-box/` stays outside the `git subtree` set —
+  there is no upstream to merge — and `AGENTS.md` now says it ships rather than that it is
+  never a release artifact. MIT terms are unchanged: the fork's `LICENSE` and its upstream
+  author/repository fields travel in the tarball, and `NOTICES.md` names the source, version
+  and copyright.
+
 ## [0.2.3] - 2026-11-26
 
 - **The remote is reachable from every mode, on terms each mode states.** All five modes now carry

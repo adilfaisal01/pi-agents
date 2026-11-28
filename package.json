@@ -1,6 +1,6 @@
 {
   "name": "@adilfaisal01/pi-agents",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Per-mode capability profiles, a two-model code review with its gate, isolated subagent dispatch, and the shinro-forge architect workflow (skills + role contracts) — as one install.",
   "license": "MIT",
   "author": "Adil Faisal",
@@ -36,7 +36,8 @@
   "pi": {
     "extensions": [
       "./v-model-agents/modes/index.ts",
-      "./pi-subagent/index.ts"
+      "./pi-subagent/index.ts",
+      "./pi-tui-prompt-box/src/index.ts"
     ],
     "skills": [
       "./v-model-agents/skills",
@@ -84,6 +85,11 @@
     "pi-subagent/index.ts",
     "pi-subagent/agents.ts",
     "pi-subagent/README.md",
+    "pi-tui-prompt-box/src",
+    "pi-tui-prompt-box/README.md",
+    "pi-tui-prompt-box/CHANGELOG.md",
+    "pi-tui-prompt-box/LICENSE",
+    "pi-tui-prompt-box/package.json",
     "review-gate",
     "review-lanes",
     "!**/__pycache__",

@@ -2,9 +2,11 @@
 
 One repo, per-prefix `git subtree add`: `v-model-agents/`, `code-review-swarm/`,
 `pi-subagent/`, `review-lanes/`, `review-gate/`. One deliberate exception: `pi-tui-prompt-box/`
-is a **fork** of a third-party pi package, not a subtree — it exists so the agent mode can be
-drawn inside the prompt box, and it is consumed as a path package (`pi install <path>`), never
-as a release artifact of this repo.
+is a **fork** of a third-party pi package, not a subtree — there is no upstream to merge, so
+local changes are made in place under its own licence (see `NOTICES.md`). It ships with the
+package: the root manifest declares `./pi-tui-prompt-box/src/index.ts` and `files` carries the
+source, so one install gives every extension, skill, prompt and agent this repo builds. Nothing
+here is consumed as a second, path-installed package.
 
 **Distributed as a git tag**, not a registry: consumers install
 `pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z`, so a release is a version bump,

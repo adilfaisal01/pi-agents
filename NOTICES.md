@@ -22,6 +22,13 @@ README is kept in-tree as `pi-subagent/UPSTREAM-README.md`; licence terms are in
 original files. Everything else here is original work by Adil Faisal unless a file says
 otherwise.
 
+`pi-tui-prompt-box/` is a fork of [dimk90/pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box)
+0.3.0 (MIT, © Dmitry Makarov), extended here so the agent mode is drawn inside the prompt
+box. Its `LICENSE` and `README.md` travel with the source inside the published tarball,
+which is what the MIT notice requires, and its `package.json` keeps the upstream author and
+repository fields. There is no upstream subtree merge for it: local changes are made in
+place.
+
 **Recommended, not vendored:** the README points at `@juicesharp/rpiv-todo` (MIT,
 `juicesharp/rpiv-mono`) as an optional todo tool. Nothing from it is copied into this
 tree, it is not a dependency of the published package, and no prompt here refers to it.
