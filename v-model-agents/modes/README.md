@@ -243,7 +243,7 @@ Keys per mode:
 | `writeDeny` | prefixes it may never write, even inside `writeScope` |
 | `writeDenyReason` | the sentence shown when `writeDeny` refuses a write; defaults to the frozen-test-surface wording, so a mode whose deny list means something else (machinery, agent config) says what it actually protects |
 | `bash` | `none`, `safe` (read-only + execute-class allowlist, `gh` reads included), `all` |
-| `mcpReadOnly` | MCP servers this mode may only read. A call is refused unless its operation starts with `get_`/`list_`/`search_`/`read_`/`view_`/`describe_`/`inspect_` — fail-closed, so a write tool a server gains later is refused without editing this file |
+| `mcpReadOnly` | MCP servers this mode may only read. A call is refused unless its operation names a read: a leading `get_`/`list_`/`search_`/`read_`/`view_`/`describe_`/`inspect_`, a trailing `_get`/`_list`/`_read` (how a consolidated surface names `pull_request_read`), or either shape behind the adapter's own `<server>_` prefix — fail-closed, so a write tool a server gains later is refused without editing this file |
 | `keepExtensions` | keep whatever tools were already active (extension tools included) |
 | `promptFile` | the mode's contract, published in the `<agent-mode>` system-prompt section |
 

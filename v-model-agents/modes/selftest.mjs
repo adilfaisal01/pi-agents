@@ -433,6 +433,35 @@ ok("oracle allows a bare gateway read target", r === undefined, String(r?.reason
 r = await call("mcp__vault", { tool: "vault_read", args: { path: "x" } });
 ok("oracle leaves an unrestricted server alone", r === undefined, String(r?.reason ?? ""));
 
+// A consolidated surface names a read by its resource and puts the verb last, and the
+// adapter prefixes the operation with the server's own name. Both shapes are reads, and
+// reading them as writes is what made every github read fail in a read-only mode.
+for (const tool of [
+	"pull_request_read",
+	"issue_read",
+	"actions_get",
+	"actions_list",
+	"ui_get",
+	"github_get_pull_request",
+	"github_pull_request_read",
+]) {
+	r = await call("mcp__github", { tool, args: {} });
+	ok(`oracle reads the remote: ${tool}`, r === undefined, String(r?.reason ?? ""));
+}
+// The widening is on the read side only: a write keeps its action in a word that is not
+// a read verb, so the fail-closed property survives the consolidation.
+for (const tool of [
+	"pull_request_review_write",
+	"issue_write",
+	"actions_run_trigger",
+	"github_merge_pull_request",
+	"github_delete_file",
+	"push_files",
+]) {
+	r = await call("mcp__github", { tool, args: {} });
+	ok(`oracle refuses ${tool}`, r?.block === true, String(r?.reason ?? ""));
+}
+
 // --- forge mode: autonomous work, but never its own machinery ----------------
 const forgeMode = JSON.parse(readFileSync(path.join(HERE, "config.json"), "utf8"));
 

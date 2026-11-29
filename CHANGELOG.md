@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.7] - 2026-11-29
+
+- **The remote guard now recognises an MCP server that consolidates its surface.** `MCP_READ_VERBS`
+  only saw a verb at the front of the operation name, so a server that names a read by its resource
+  and puts the verb last — `pull_request_read`, `issue_read`, `actions_get`, `actions_list` — read as
+  a write and was refused in `oracle` and `plan`. A trailing `_get`/`_list`/`_read` now names a read
+  as well, and a leading `<server>_` is stripped before the test.
+- **That second half fixes a defect older than the consolidation.** The adapter hands the operation
+  over as `github_get_pull_request` — the name `mcp({ server: "github" })` lists — so every
+  `github_get_*`, `github_list_*` and `github_search_*` call through the namespace proxy was being
+  refused as a write in both read-only modes. Reads only worked when the bare operation name was
+  passed, which is not the name the model is shown.
+- **The write side is unchanged and still fail-closed.** A write names its action in `*_write`,
+  `*_create`, `*_trigger`, `*_push`, `*_merge`, `*_delete` or `*_update`, none of which ends in a read
+  verb, so a write a server ships tomorrow is refused without anyone editing `index.ts`. The refusal
+  sentence now names the consolidated forms too.
+
 ## [0.2.6] - 2026-11-28
 
 - **`build` and `forge` no longer share one colour.** Both were `success`, so the badge and the

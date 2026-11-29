@@ -71,7 +71,7 @@ interface ModeConfig {
 	/**
 	 * MCP servers this mode may only READ. A call through the server's namespace proxy
 	 * (`mcp__github`) or a direct tool (`mcp__github__create_issue`) is refused at
-	 * tool_call unless its operation starts with a read verb (see MCP_READ_VERBS).
+	 * tool_call unless its operation names a read (see `isMcpReadOperation`).
 	 * Fail-closed: an operation no read verb names is treated as a write, so a write tool
 	 * a server ships tomorrow is refused without anyone editing this file.
 	 */
@@ -348,6 +348,33 @@ function remotePolicy(mode: ModeConfig): string {
  */
 const MCP_READ_VERBS = /^(get|list|search|read|view|describe|inspect|fetch|query|resolve)_/;
 
+/**
+ * The same verbs as the LAST segment. A server that consolidates its surface puts the
+ * resource first and the verb last (`pull_request_read`, `issue_read`, `actions_get`,
+ * `actions_list`), which the leading-verb form cannot see. Widening only the read side
+ * keeps the fail-closed property on the write side: a write names its action in a word
+ * that is not one of these (`*_write`, `*_create`, `*_trigger`, `*_push`, `*_merge`,
+ * `*_delete`, `*_update`), so a write a server ships tomorrow is still refused without
+ * anyone editing this file.
+ */
+const MCP_READ_VERB_SUFFIX = /_(get|list|read)$/;
+
+/**
+ * Whether an operation names a read. The operation arrives in more than one shape: bare
+ * (`pull_request_read`), with the adapter's own server prefix (`github_pull_request_read`),
+ * and with `mcp__server__` already stripped or not. A leading `<server>_` is therefore
+ * stripped before the leading-verb test, or every `github_get_*` call would read as a
+ * write in a read-only mode.
+ */
+function isMcpReadOperation(op: string, server: string): boolean {
+	if (!op) return false;
+	if (MCP_READ_VERBS.test(op) || MCP_READ_VERB_SUFFIX.test(op)) return true;
+	const prefix = `${server}_`;
+	if (!op.startsWith(prefix)) return false;
+	const bare = op.slice(prefix.length);
+	return MCP_READ_VERBS.test(bare) || MCP_READ_VERB_SUFFIX.test(bare);
+}
+
 interface McpTarget {
 	server: string;
 	op: string;
@@ -392,7 +419,7 @@ function readOnlyMcpWrite(
 	const readOnlyServers = (mode.mcpReadOnly ?? []).map(normalizeMcpServer);
 	if (readOnlyServers.length === 0) return undefined;
 	return mcpTargets(toolName, input, registry()).find(
-		(target) => readOnlyServers.includes(target.server) && !MCP_READ_VERBS.test(target.op),
+		(target) => readOnlyServers.includes(target.server) && !isMcpReadOperation(target.op, target.server),
 	);
 }
 
@@ -1182,7 +1209,7 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 				mode,
 				`refused: '${remoteWrite.op || "(unnamed)"}' on ${remoteWrite.server} writes to the remote — ` +
 					`this mode reads ${(mode.mcpReadOnly ?? []).join(", ")}; it does not create, push, comment or merge.`,
-				`Reads are get_/list_/search_ operations. Writing the remote is a write mode's job.`,
+				`Reads are get_/list_/search_ operations, and the consolidated <resource>_read, _get and _list forms. Writing the remote is a write mode's job.`,
 			);
 		}
 
