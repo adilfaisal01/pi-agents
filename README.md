@@ -10,13 +10,15 @@ architect workflow (five skills, four role contracts).
 | [`code-review-swarm/`](code-review-swarm/) | Two-model parallel code review; emits one SEV1–SEV4 table |
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
 | [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) — shipped by this package, not installed separately |
+| [`task-queue/`](task-queue/README.md) | `/queue <task>`: the slash-command form of `Alt+Enter`. Queues a task as pi's native follow-up and asks the agent to add it to its todo list — a thin alias, not a second queue |
 | [`review-lanes/`](review-lanes/) | Lane provisioning: a checkout at a commit, and proof the code it ran came from there |
 | [`review-gate/`](review-gate/) | `swarm-gate`: turns the swarm into an exit code, with a loop guard and a round budget |
 | [`forge/`](forge/README.md) | The shinro-forge architect workflow as a pi package surface: the `clarify`, `spec-authoring`, `decompose`, `forge-review` and `forge-workflow` skills, plus the `architect` / `builder` / `spec-reviewer` / `disposition` role contracts |
 
 Four of the five are imported repositories, preserved with their own history (git subtree);
-`review-gate/` was written in this tree. Every script derives its own paths, so nothing
-depends on where the checkout lives. Provenance and imported commits: [NOTICES.md](NOTICES.md).
+`review-gate/`, `task-queue/` and the package-level scripts and manifest were written in this
+tree. Every script derives its own paths, so nothing depends on where the checkout lives.
+Provenance and imported commits: [NOTICES.md](NOTICES.md).
 
 ## Requirements
 
@@ -210,6 +212,7 @@ bash v-model-agents/check.sh                 # modes typecheck + assertions, the
 bash code-review-swarm/scripts/selftest.sh   # frontmatter, lane contracts, both model ids resolve
 bash review-lanes/check.sh                   # syntax + lane self-test in a throwaway repo
 bash review-gate/check.sh                    # stub-lane suite: policy, exit codes, ledger, cross-file contracts
+bash task-queue/check.sh                     # /queue: delivery mode, the todo instruction, and that it stays an alias
 bash forge/check-role-models.sh              # the role→model sample: keys match the shipped roles, ids resolve
 bash forge/check-gate.sh                     # 36 gate fixtures: nine invariants, ratify-off-a-TTY, scope escapes
 bash scripts/check-package.sh                # everything above, plus manifest and packed-tarball checks

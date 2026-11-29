@@ -50,6 +50,7 @@ run() { # run <name> <script>
 run "v-model-agents: modes + V-model gate" v-model-agents/check.sh
 run "code-review-swarm: lanes and their model pins" code-review-swarm/scripts/selftest.sh
 run "pi-subagent: the LOCAL changes" pi-subagent/check.sh
+run "task-queue: /queue alias" task-queue/check.sh
 run "review-lanes: worktree assertion" review-lanes/check.sh
 run "review-gate: stub-lane suite" review-gate/check.sh
 # Skip-capable: without `pi` this reports SKIP and exits 0, so a runner that cannot resolve a

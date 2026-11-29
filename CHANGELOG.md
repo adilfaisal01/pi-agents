@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.2.8] - 2026-11-29
+
+- **`/queue <task>` — the slash-command form of `Alt+Enter`.** Pi already queues work: a
+  follow-up waits for the current task, `followUpMode: "one-at-a-time"` delivers one queued task
+  per completion, `Alt+Up` returns queued messages to the editor and `Escape` aborts. The new
+  `task-queue` extension adds no queue — it adds a name for writing one down. `/queue <task>`
+  while the agent works sends `<task>` as a follow-up, and several calls chain in order.
+- **The queued message also asks for a todo item.** "Load the boxes, then drive them" is two
+  jobs: the second should appear in the agent's ledger, not only in its queue. The instruction
+  rides in the message text rather than being executed by the command, because a command handler
+  cannot call a tool — `ctx.executeTool()` exists only on `ExtensionToolContext` (a tool's
+  `execute()`), while command handlers get `ExtensionCommandContext`, which has no tool-calling
+  API. So the item is created by the model when the follow-up is delivered, which is also why
+  it does not sit `pending` in the overlay while it waits.
+- **Deliberately not a subsystem.** No list, no ids, no state, no `agent_settled` dispatcher, no
+  import from a todo package, and no `expandPromptTemplates` (a task starting with `/` is a task,
+  not a command). The selftest asserts that shape: one command, zero tools, zero lifecycle
+  handlers, zero session entries, `deliverAs: "followUp"` when busy.
+
 ## [0.2.7] - 2026-11-29
 
 - **The remote guard now recognises an MCP server that consolidates its surface.** `MCP_READ_VERBS`
