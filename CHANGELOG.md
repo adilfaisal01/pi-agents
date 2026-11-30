@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.2.9] - 2026-11-30
+
+- **`/init` writes a repo's `AGENTS.md`, in two styles.** One prompt template
+  (`repo-init/prompts/init.md`, declared on `pi.prompts`) becomes `/init`, explores the
+  repository — build config, test/lint/typecheck commands, CI, entry points, any existing
+  context file — and then writes the one file pi loads automatically as context. `/init`
+  (or `/init house`) emits the house digest: *Read these before changing anything*,
+  *Verify before claiming* with copyable commands, *Rules*, *Traps*. `/init claude` emits
+  Claude-Code-style discovery, where the model chooses the sections that fit that repo.
+- **Both styles write the same `AGENTS.md`.** The `claude` variant is a content style, not
+  a different filename — a `CLAUDE.md` beside the house file would be a second source of
+  truth to keep in step, and neither variant touches `projects-memory/` or a vault note.
+  The switch is one argument (`argument-hint: "[house|claude]"`, consumed by
+  `${1:-house}`); any value other than the exact string `claude` runs the house style, so
+  a typo degrades to the default rather than failing.
+- **It is a template, not an extension command.** A command handler cannot call tools
+  (`ctx.executeTool()` is `ExtensionToolContext`-only; this is why `/queue` carries its
+  todo instruction in the message text), so a `/init` command could only dispatch text to
+  the model anyway — the template is the whole mechanism, with no executable behavior.
+  Both style specs are inline because an install from a git tag keeps the template under
+  `~/.pi/agent/git/…/repo-init/prompts/` while the agent runs in the target repo, where a
+  companion file cannot be resolved by relative path.
+- **It needs a write-capable mode.** The template asks for `edit`/`write`; `oracle` (the
+  default on a fresh session) drops both and `plan` scopes writes to `docs/**`, so `/init`
+  is refused there. Both READMEs say so, and the template says so rather than writing the
+  file through a shell redirect.
+
 ## [0.2.8] - 2026-11-29
 
 - **`/queue <task>` — the slash-command form of `Alt+Enter`.** Pi already queues work: a

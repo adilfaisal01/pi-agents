@@ -11,6 +11,7 @@ architect workflow (five skills, four role contracts).
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
 | [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) — shipped by this package, not installed separately |
 | [`task-queue/`](task-queue/README.md) | `/queue <task>`: the slash-command form of `Alt+Enter`. Queues a task as pi's native follow-up and asks the agent to add it to its todo list — a thin alias, not a second queue |
+| [`repo-init/`](repo-init/README.md) | `/init` — writes a repo's `AGENTS.md`. `/init` (or `/init house`) emits the house digest: read-first, verify commands, rules, traps. `/init claude` emits Claude-Code-style discovery with model-chosen sections. Both write the same file; a prompt template, not an extension |
 | [`review-lanes/`](review-lanes/) | Lane provisioning: a checkout at a commit, and proof the code it ran came from there |
 | [`review-gate/`](review-gate/) | `swarm-gate`: turns the swarm into an exit code, with a loop guard and a round budget |
 | [`forge/`](forge/README.md) | The shinro-forge architect workflow as a pi package surface: the `clarify`, `spec-authoring`, `decompose`, `forge-review` and `forge-workflow` skills, plus the `architect` / `builder` / `spec-reviewer` / `disposition` role contracts |
@@ -36,7 +37,7 @@ pi install git:github.com/adilfaisal01/pi-agents@v0.2.4
 ```
 
 That is one package, and one entry in `pi list`: both extensions (the modes, the `subagent`
-tool, and the prompt box), both skills, the `/review` template, the two review lane agents,
+tool, and the prompt box), both skills, the `/review` and `/init` templates, the two review lane agents,
 and the five forge skills with their four role contracts. Nothing is installed by path,
 including `pi-tui-prompt-box/` — the fork is declared in the manifest like the rest. It is
 cloned to
@@ -79,7 +80,7 @@ version this repo is at.
 One entry, the repository root — the same manifest the tag ships:
 
 ```bash
-pi install "$PWD"                       # modes + subagent + prompt box + skills + /review
+pi install "$PWD"                       # modes + subagent + prompt box + skills + /review + /init
 ```
 
 A checkout install loads the files as they are on disk, so an edit is live after `/reload`;
