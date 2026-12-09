@@ -6,7 +6,7 @@ architect workflow (five skills, four role contracts).
 
 | Directory | What it is |
 | --- | --- |
-| [`v-model-agents/`](v-model-agents/) | Agent modes as a pi package (oracle / plan / build / yolo / forge), plus the optional V-model discipline: rows-and-waves gate, freeze/pin, lock-check |
+| [`v-model-agents/`](v-model-agents/) | Agent modes as a pi package (oracle / plan / build / test / yolo, plus forge by name), plus the optional V-model discipline: rows-and-waves gate, freeze/pin, lock-check |
 | [`code-review-swarm/`](code-review-swarm/) | Two-model parallel code review; emits one SEV1–SEV4 table |
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
 | [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) — shipped by this package, not installed separately |

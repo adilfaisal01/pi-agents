@@ -1,5 +1,5 @@
 /**
- * Agent Modes — oracle / plan / build / yolo for pi.
+ * Agent Modes — oracle / plan / build / test / yolo for pi.
  *
  * A per-mode agent switcher: each mode carries its own tool set, its own shell
  * policy, its own system-prompt contract, and (optionally) its own MODEL. This is
@@ -20,6 +20,11 @@
  *     leave a changed tracked file behind. Report-only: nothing is reverted.
  *   - a tool_call guard re-blocks writes in read-only modes as defense in depth, in
  *     case an injected instruction tries a tool that is no longer advertised.
+ *   - build and test are one boundary seen from two sides: build writes source and never
+ *     the test surface, test writes the test surface and never source. The list is
+ *     identical in both (build's `writeDeny`, test's `writeScope`), and a scope entry may
+ *     be a GLOB (a double-star plus a pattern, e.g. "**" and then "*.test.ts"), because
+ *     the test surface is a file shape as often as it is a directory.
  *   - the remote is reachable from every mode: `mcp__github` is in every mode's tool
  *     set, and oracle/plan list `github` in `mcpReadOnly`, so their calls into it are
  *     refused at tool_call unless the operation is a read (get_/list_/search_). `gh`
@@ -27,7 +32,7 @@
  *
  * Bindings:
  *   alt+a       cycle modes (forward)  — NOT Tab; Tab must stay autocomplete-accept
- *   Ctrl+1..5   jump directly to oracle / plan / build / yolo / forge
+ *   Ctrl+1..5   jump directly to oracle / plan / build / test / yolo
  *   Ctrl+Shift+M toggle oracle <-> build (one-key escape from a write mode)
  *
  * Commands / flags:
@@ -63,10 +68,12 @@ interface ModeConfig {
 	dropTools?: string[];
 	/**
 	 * Repo-relative path prefixes this mode may write. `undefined` = unrestricted,
-	 * `[]` = no writes at all. Matched as directories: "tests" covers "tests/x.py".
+	 * `[]` = no writes at all. A plain entry is matched as a directory: "tests" covers
+	 * "tests/x.py". An entry containing `*` or `?` is matched as a glob, so a scope can
+	 * name a file SHAPE ("*.test.ts" at any depth) instead of a directory.
 	 */
 	writeScope?: string[];
-	/** Repo-relative path prefixes this mode may never write (wins over writeScope). */
+	/** Repo-relative path prefixes this mode may never write (wins over writeScope). Globs allowed. */
 	writeDeny?: string[];
 	/**
 	 * MCP servers this mode may only READ. A call through the server's namespace proxy
@@ -98,10 +105,33 @@ interface Config {
 	modes: Record<string, ModeConfig>;
 }
 
+/**
+ * The test surface, as a path list — the same entries in two places, because one lane's
+ * allowlist is the other lane's denylist: `build` may never write these, `test` may write
+ * nothing else. Plain entries are prefixes ("tests" covers "tests/x.py"); entries with
+ * `*` are globs, because a suite is usually colocated with the code it covers
+ * (`src/app.test.ts`, `pkg/loop_test.go`) and no directory name can name those files.
+ * The config files are here because a test lane that cannot add the harness it needs
+ * (`pyproject.toml`, `pytest.ini`, `conftest.py`) cannot do its job.
+ */
+const TEST_SURFACE = [
+	"tests",
+	"spec",
+	"conftest.py",
+	"pyproject.toml",
+	"pytest.ini",
+	"tox.ini",
+	"setup.cfg",
+	"**/test_*",
+	"**/*_test.*",
+	"**/*.test.*",
+	"**/*.spec.*",
+];
+
 const DEFAULTS: Config = {
 	cycleKey: "alt+a",
 	default: "oracle",
-	order: ["oracle", "plan", "build", "yolo"],
+	order: ["oracle", "plan", "build", "test", "yolo"],
 	// These entries are a FALLBACK for a missing or unreadable config.json; the shipped
 	// profile is config.json, which `loadConfig` layers on top whenever it loads. Keep the
 	// two in step — they had already drifted (plan's writeScope, build's deny list) — and
@@ -135,13 +165,26 @@ const DEFAULTS: Config = {
 		build: {
 			label: "build",
 			badge: "🔨 build",
-			// The five modes need five distinct colours and pi ships four semantic ones
-			// (accent / warning / success / error), so build and forge borrow content tokens and
-			// let the theme decide the hue. See "Mode colours" in README.md.
+			// The five cycle modes need five distinct colours and pi ships four semantic ones
+			// (accent / warning / success / error), so build borrows a content token and lets
+			// the theme decide its hue. See "Mode colours" in README.md.
 			color: "mdListBullet",
 			tools: ["read", "grep", "find", "ls", "edit", "write", "todo", "bash", "mcp__github"],
-			writeDeny: ["tests", "conftest.py", "pyproject.toml", "pytest.ini", "tox.ini", "setup.cfg"],
+			writeDeny: TEST_SURFACE,
 			bash: "all",
+			keepExtensions: true,
+		},
+		test: {
+			label: "test",
+			badge: "🧪 test",
+			color: "success",
+			tools: ["read", "grep", "find", "ls", "edit", "write", "todo", "bash", "mcp__github"],
+			// The mirror of build: exactly what build may never write, and nothing else.
+			// `bash: "safe"` completes the trade — build keeps the unrestricted shell and no
+			// test writes, test keeps the test writes and a read-only shell, so neither lane
+			// reaches the other's paths through a redirect.
+			writeScope: TEST_SURFACE,
+			bash: "safe",
 			keepExtensions: true,
 		},
 		yolo: {
@@ -444,6 +487,39 @@ function gatewayTargets(argument: string, registry: { name: string }[]): McpTarg
 		}
 	}
 	return targets;
+}
+
+/**
+ * Path-scope glob matching. `**` spans any number of segments (including none, so
+ * `**&#47;*.test.ts` matches at the repo root), while `*` and `?` stay inside one segment.
+ * Deliberately small: a scope entry is a path or a path with wildcards, not a pattern
+ * language, and everything else is escaped literally.
+ */
+function globMatch(pattern: string, rel: string): boolean {
+	let source = "";
+	for (let i = 0; i < pattern.length; i += 1) {
+		const ch = pattern[i] as string;
+		if (ch === "*") {
+			if (pattern[i + 1] === "*") {
+				if (pattern[i + 2] === "/") {
+					source += "(?:[^/]+/)*";
+					i += 2;
+				} else {
+					source += ".*";
+					i += 1;
+				}
+			} else {
+				source += "[^/]*";
+			}
+		} else if (ch === "?") {
+			source += "[^/]";
+		} else if ("\\^$.|+()[]{}".includes(ch)) {
+			source += `\\${ch}`;
+		} else {
+			source += ch;
+		}
+	}
+	return new RegExp(`^${source}$`).test(rel);
 }
 
 // ---------------------------------------------------------------------------
@@ -1070,31 +1146,39 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 	}
 
 	// --- flag ---------------------------------------------------------------
+	// The list names the modes that always exist (the built-in profile) and points at the
+	// rest, because this runs before `config.json` is loaded: a hand-written list went stale
+	// twice — it still said `forge` after forge left the cycle, and never learned `test`.
+	const builtinModes = `${Object.keys(DEFAULTS.modes).join("|")}, or any mode in config.json`;
 	pi.registerFlag("agent-mode", {
-		description: "Start in a given agent mode (oracle|plan|build|yolo|forge)",
+		description: `Start in a given agent mode (${builtinModes})`,
 		type: "string",
 		default: "",
 	});
 
 	// --- commands -----------------------------------------------------------
 	pi.registerCommand("mode", {
-		description: "Show or switch the agent mode (oracle|plan|build|yolo|forge)",
+		description: `Show or switch the agent mode (${builtinModes})`,
 		handler: async (args, ctx) => {
 			const requested = args?.trim().toLowerCase();
 			if (requested) {
 				setMode(requested, ctx);
 				return;
 			}
-			const order = config.order.filter((n) => config.modes[n]);
-			const labels = order.map((n) => {
+			// The menu lists the cycle in cycle order, then the modes kept outside it (forge):
+			// a mode out of `order` has no step and no jump key, but it is still switchable.
+			const cycle = config.order.filter((n) => config.modes[n]);
+			const listed = [...cycle, ...Object.keys(config.modes).filter((n) => !cycle.includes(n))];
+			const labels = listed.map((n) => {
 				const m = config.modes[n];
 				const model = m?.model ? ` — ${m.model}` : "";
 				const marker = n === current ? " (current)" : "";
-				return `${m?.label ?? n}${model}${marker}`;
+				const off = cycle.includes(n) ? "" : " (not in the cycle)";
+				return `${m?.label ?? n}${off}${model}${marker}`;
 			});
 			const choice = await ctx.ui.select("Agent mode", labels);
 			if (!choice) return;
-			const picked = order[labels.indexOf(choice)];
+			const picked = listed[labels.indexOf(choice)];
 			if (picked) setMode(picked, ctx);
 		},
 	});
@@ -1150,13 +1234,25 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 		return rel.split(path.sep).join("/");
 	}
 
-	/** Directory-prefix match: "tests" covers "tests/x.py" and "tests" itself. */
+	// Does one scope entry cover `rel`? Two shapes, because a scope names two different
+	// things:
+	//   - a plain entry is a path PREFIX ("tests" covers "tests/x.py" and "tests" itself),
+	//   - an entry containing `*` or `?` is a GLOB: a double star spans any number of
+	//     segments, `*` and `?` stay inside one. So `src/**/*.test.ts` reaches a colocated
+	//     test file at any depth while `src/*.ts` does not reach `src/deep/x.ts`.
+	// The glob form is what lets one boundary serve both lanes: `build` denies it and
+	// `test` allows it, and most suites live beside the code they cover.
+	// (Line comments on purpose: a doc block cannot contain the glob `**` followed by a
+	// slash, because that two-character pair ends the comment.)
+	function entryCovers(rel: string, entry: string): boolean {
+		const p = entry.replace(/^\.\//, "").replace(/\/+$/, "");
+		if (p === "" || p === "." || p === "*") return true;
+		if (!p.includes("*") && !p.includes("?")) return rel === p || rel.startsWith(`${p}/`);
+		return globMatch(p, rel);
+	}
+
 	function inScope(rel: string, scope: string[]): boolean {
-		return scope.some((entry) => {
-			const p = entry.replace(/^\.\//, "").replace(/\/+$/, "");
-			if (p === "" || p === "." || p === "*") return true;
-			return rel === p || rel.startsWith(`${p}/`);
-		});
+		return scope.some((entry) => entryCovers(rel, entry));
 	}
 
 	pi.on("tool_call", async (event) => {

@@ -5,8 +5,8 @@
     "oracle",
     "plan",
     "build",
-    "yolo",
-    "forge"
+    "test",
+    "yolo"
   ],
   "modes": {
     "oracle": {
@@ -78,15 +78,52 @@
       ],
       "writeDeny": [
         "tests",
+        "spec",
         "conftest.py",
         "pyproject.toml",
         "pytest.ini",
         "tox.ini",
-        "setup.cfg"
+        "setup.cfg",
+        "**/test_*",
+        "**/*_test.*",
+        "**/*.test.*",
+        "**/*.spec.*"
       ],
       "bash": "all",
       "keepExtensions": true,
       "promptFile": "prompts/build.md"
+    },
+    "test": {
+      "label": "test",
+      "badge": "\ud83e\uddea test",
+      "color": "success",
+      "tools": [
+        "read",
+        "grep",
+        "find",
+        "ls",
+        "edit",
+        "write",
+        "todo",
+        "bash",
+        "mcp__github"
+      ],
+      "writeScope": [
+        "tests",
+        "spec",
+        "conftest.py",
+        "pyproject.toml",
+        "pytest.ini",
+        "tox.ini",
+        "setup.cfg",
+        "**/test_*",
+        "**/*_test.*",
+        "**/*.test.*",
+        "**/*.spec.*"
+      ],
+      "bash": "safe",
+      "keepExtensions": true,
+      "promptFile": "prompts/test.md"
     },
     "yolo": {
       "label": "yolo",

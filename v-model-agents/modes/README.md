@@ -40,19 +40,43 @@ what you do in them.
 | `oracle` | nothing in the repo | read-only + execute-class + `gh` reads | read | reading, audits, evidence — the default for a fresh session |
 | `plan` | `docs/**` only — the plan itself is the `todo` list | read-only + execute-class + `gh` reads | read | producing a plan as dated todo items, not a prose answer |
 | `build` | source, never the test surface | unrestricted | read and write | implementing |
+| `test` | the test surface, never source | read-only + execute-class + `gh` reads | read and write | writing and running the tests a `build` lane may not touch |
 | `yolo` | anything | unrestricted | read and write | experiments; not a delivery mode |
-| `forge` | anything but the machinery | unrestricted | read and write, push/PR only through `forge-gate finish` | autonomous task execution — claim, test-first, reviewed handoff |
+| `forge` | anything but the machinery | unrestricted | read and write, push/PR only through `forge-gate finish` | autonomous task execution — claim, test-first, reviewed handoff. Not in the cycle: reach it by name |
 
 The remote is part of every mode's tool set: `mcp__github` (one namespace proxy per server,
 so the operation name is what the guard sees) plus the `gh` CLI on the read subcommands of a
 read-only shell. A mode that may only read it declares `mcpReadOnly: ["github"]` and the
 tool-call guard refuses create/push/comment/merge by operation name.
 
-Keys: `alt+a` cycles, `Ctrl+1..5` jump straight to a mode, `Ctrl+Shift+M` toggles
-oracle ↔ build. (Not `Tab` — that must stay autocomplete-accept.) Commands: `/mode` opens
-a menu, `/mode <name>` switches, `--agent-mode <name>` starts a session already in one.
-The mode persists per session and is restored on resume; a brand-new session enters
-`config.default`.
+### `build` and `test` are one boundary, two lanes
+
+`build` writes source and may never write a test; `test` writes a test and may never write
+source. The list is **the same list in both places** — `build`'s `writeDeny` and `test`'s
+`writeScope` — so the two cannot drift apart, and the selftest asserts that they are equal
+rather than asserting two lists separately.
+
+Why a mode and not an instruction: the pair is only worth anything if the agent **cannot**
+reach the other lane, because that is what stops "get to green by editing whichever side is
+easier". A test lane that can edit the implementation can make any suite pass; a build lane
+that can edit the assertion can make any change look correct. The shells complete the pair —
+`build` has the unrestricted shell and no test writes, `test` has the test writes and a
+read-only shell, so neither lane reaches the other's paths through a redirect.
+
+A scope entry is a path **prefix** or a **glob**: `tests` covers `tests/x.py`, and a double
+star plus a pattern covers a file shape, which is how colocated suites (`src/app.test.ts`,
+`pkg/loop_test.go`) are named — `src/**/*.test.ts` reaches any depth while `src/*.ts` does
+not reach `src/deep/x.ts`. The test surface is the same list for both lanes: `tests`,
+`spec`, `conftest.py`, `pyproject.toml`, `pytest.ini`, `tox.ini`, `setup.cfg`, plus
+`**/test_*`, `**/*_test.*`, `**/*.test.*`, `**/*.spec.*`.
+
+Keys: `alt+a` cycles, `Ctrl+1..5` jump straight to `oracle` / `plan` / `build` / `test` /
+`yolo`, `Ctrl+Shift+M` toggles oracle ↔ build. (Not `Tab` — that must stay
+accept-completion.) `forge` is outside the cycle, so it has no jump key: `/mode forge` or
+`--agent-mode forge` reaches it. Commands: `/mode` opens a menu (the cycle, in cycle order,
+then the modes outside it marked `(not in the cycle)`), `/mode <name>` switches,
+`--agent-mode <name>` starts a session already in one. The mode persists per session and is
+restored on resume; a brand-new session enters `config.default`.
 
 ## Mode colours
 
@@ -60,21 +84,23 @@ The badge, the footer status and the prompt box's accent bar are painted with a 
 not a hex value: `Theme.fg()` resolves the name through the active theme and throws `Unknown
 theme color: <name>` for anything else, and a theme rejects custom keys under `colors`, so only
 pi's documented tokens exist. pi ships four semantic foreground tokens and this package ships
-five modes:
+six modes:
 
 | mode | token | what that token is for |
 | --- | --- | --- |
 | `oracle` | `accent` | pi's own accent |
 | `plan` | `warning` | caution |
 | `build` | `mdListBullet` | markdown list bullets |
+| `test` | `success` | the one thing a test lane is for |
 | `yolo` | `error` | danger |
 | `forge` | `customMessageLabel` | labels on custom-message blocks |
 
 `build` and `forge` borrow the two content tokens with the smallest visual footprint, which
-means **the theme decides their hue**. In pi's shipped `dark` theme both resolve to violet, so
-they read alike there; on a theme with a wider palette they differ. To make them deliberate,
-add two variables to your theme and point those tokens at them (pi hot-reloads the active user
-theme, `~/.pi/agent/themes/<name>.json`):
+means **the theme decides their hue**; in pi's shipped `dark` theme both resolve to violet,
+so they read alike there, while `test` sits on `success` and is the one mode whose colour is
+unambiguously its own. To make the borrowed pair deliberate, add two variables to your theme
+and point those tokens at them (pi hot-reloads the active user theme,
+`~/.pi/agent/themes/<name>.json`):
 
 ```json
 "vars":   { "modePurple": "#b98cff", "modeTeal": "#4fd1c5" },
@@ -95,7 +121,7 @@ rather not repaint list bullets and custom-message labels at all, set `color` pe
 so a file copy is state that has to be reconciled, and the one state that is never stale is
 the list the agent is already looking at.
 
-`build` and `yolo` therefore close the ledger as they go: an item goes to
+`build`, `test` and `yolo` therefore close the ledger as they go: an item goes to
 `status: "completed"` in the same turn as the verification it names, with `metadata.done`
 set and `added` left alone. Batching closures to the end of a run turns the ledger back into
 a recollection, and a failed check keeps its item `in_progress` with the blocker added as a
@@ -107,7 +133,10 @@ piece of state, not one per mode.
 ### `forge` — spec-first work, with the exception it needs
 
 `forge` is for autonomous work that has to be **traceable**: it runs the intake pipeline instead of
-writing code and describing it afterwards.
+writing code and describing it afterwards. It is **not part of the cycle** (`alt+a`, `Ctrl+1..5`):
+the cycle is the ordinary development lanes, and forge is a workflow you enter deliberately, by
+`/mode forge` or `--agent-mode forge`. Its profile, its prompt and its guards ship unchanged — a
+mode's place in the cycle and its existence are separate facts.
 
 ```text
 objective → spec (specs/NNN-<slug>/) → Gate A (human ratifies) → numbered tasks T001…
@@ -239,8 +268,8 @@ Keys per mode:
 | `model` | model id applied when entering the mode |
 | `tools` | tools the mode guarantees |
 | `dropTools` | removed even when `keepExtensions` kept them (e.g. `edit`, `write`) |
-| `writeScope` | repo-relative path prefixes it may write; `[]` = none, omitted = any |
-| `writeDeny` | prefixes it may never write, even inside `writeScope` |
+| `writeScope` | repo-relative paths it may write; `[]` = none, omitted = any. A plain entry is a path prefix (`tests` covers `tests/x.py`); an entry with `*` or `?` is a glob, where a double star spans segments and a single star stays inside one — that is how a scope names a file shape rather than a directory |
+| `writeDeny` | paths it may never write, even inside `writeScope`; same prefix-or-glob matching |
 | `writeDenyReason` | the sentence shown when `writeDeny` refuses a write; defaults to the frozen-test-surface wording, so a mode whose deny list means something else (machinery, agent config) says what it actually protects |
 | `bash` | `none`, `safe` (read-only + execute-class allowlist, `gh` reads included), `all` |
 | `mcpReadOnly` | MCP servers this mode may only read. A call is refused unless its operation names a read: a leading `get_`/`list_`/`search_`/`read_`/`view_`/`describe_`/`inspect_`, a trailing `_get`/`_list`/`_read` (how a consolidated surface names `pull_request_read`), or either shape behind the adapter's own `<server>_` prefix — fail-closed, so a write tool a server gains later is refused without editing this file |
@@ -272,7 +301,11 @@ precedence, and the drift audit end to end.
 
 - **Path scoping covers `write`/`edit` tool calls, not shell redirection.** In a `safe`
   shell the redirect is refused anyway; in `all` it is not. A mode that must be
-  structurally unable to write needs `bash: "safe"` or `"none"`.
+  structurally unable to write needs `bash: "safe"` or `"none"`. This is also the one hole
+  in the `build`/`test` pair: `test` closes it with a safe shell, but `build` keeps the
+  unrestricted one, so a `build` session can still rewrite a test through a redirect. What
+  holds regardless is the refusal a model actually sees — the tool guard — and the review
+  that catches the rest. A session that must not write at all needs `bash: "safe"`.
 - **The audit is report-only.** It names the tracked files a command changed and raises a
   toast; nothing is reverted.
 - **`keepExtensions: true` includes every extension tool**, including ones that write (a

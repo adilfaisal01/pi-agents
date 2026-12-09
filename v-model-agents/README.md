@@ -6,18 +6,27 @@ policy, its own write scope, its own system-prompt contract, and optionally its 
 | mode | writes | shell | remote | what it is for |
 | --- | --- | --- | --- | --- |
 | `oracle` | nothing in the repo | read-only + execute-class + `gh` reads | read | reading, audits, evidence — the default for a fresh session |
-| `plan` | `docs/**` and `ledger.md` only | read-only + execute-class + `gh` reads | read | producing a written plan, not a conversation |
+| `plan` | `docs/**` only — the plan itself is the `todo` list | read-only + execute-class + `gh` reads | read | producing a written plan, not a conversation |
 | `build` | source, never the test surface | unrestricted | read and write | implementing |
+| `test` | the test surface (`tests/`, `spec/`, `conftest.py`, `pyproject.toml`, the runner configs, and colocated test files by glob), never source | read-only + execute-class + `gh` reads | read and write | writing and running the tests a `build` lane may not touch |
 | `yolo` | anything | unrestricted | read and write | experiments; not a delivery mode |
-| `forge` | anything but the machinery (`.claude`, `.codex`, `.agents`, `.pi`, `.github`, `.beads`, `.harness`, `harness`, `gate`) | unrestricted | read and write, push/PR only through `forge-gate finish` | autonomous task execution: claim, test-first, reviewed handoff — see [`forge-mode-plan.md`](../docs/forge-mode-plan.md) |
+| `forge` | anything but the machinery (`.claude`, `.codex`, `.agents`, `.pi`, `.github`, `.beads`, `.harness`, `harness`, `gate`) | unrestricted | read and write, push/PR only through `forge-gate finish` | autonomous task execution: claim, test-first, reviewed handoff — see [`forge-mode-plan.md`](../docs/forge-mode-plan.md). Out of the cycle: reach it by name |
 
 `mcp__github` is in every mode's tool set and `gh`'s read subcommands are on the safe shell
 allowlist, so the remote is evidence rather than a separate trip to a browser. `oracle` and
 `plan` declare it read-only (`mcpReadOnly`), which the tool-call guard enforces by operation
 name — a PR's diff and a merge arrive through the same proxy tool.
 
-`alt+a` cycles, `Ctrl+1..5` jump, `Ctrl+Shift+M` toggles oracle ↔ build. `/mode` opens a
-menu, `--agent-mode <name>` starts a session already in one.
+`build` and `test` are one boundary seen from two sides: `build` writes source and may never
+write a test, `test` writes a test and may never write source. It is the same list in both
+places (`build`'s `writeDeny`, `test`'s `writeScope`), and the selftest asserts the two are
+equal, so the lanes cannot drift. Their shells mirror it: `build` has the unrestricted shell
+and no test writes, `test` has the test writes and a read-only shell.
+
+`alt+a` cycles, `Ctrl+1..5` jump (`oracle` / `plan` / `build` / `test` / `yolo`),
+`Ctrl+Shift+M` toggles oracle ↔ build. `/mode` opens a menu, `/mode <name>` switches (that is
+how `forge`, which is outside the cycle, is reached), `--agent-mode <name>` starts a session
+already in one.
 
 A mode is a plugin rather than a skill because permissions are the one thing advice cannot
 carry: it removes a tool from the schema, refuses a path at `tool_call`, and gates bash
@@ -30,7 +39,7 @@ pi -e <this repo>          # try them for one session, no settings change
 
 Everything about the modes — the override layers, every `config.json` key, the keybinding
 map, and the limits of what a mode can enforce — is in **[`modes/README.md`](modes/README.md)**.
-Verify them with no model and no session: `./modes/check.sh` (tsc + 119 assertions).
+Verify them with no model and no session: `./modes/check.sh` (tsc + 172 assertions).
 
 ## Repo map
 

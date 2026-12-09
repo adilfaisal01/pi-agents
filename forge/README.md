@@ -30,7 +30,8 @@ forge/
 objective → spec → Gate A (human) → numbered tasks → build each → review each → PR
 ```
 
-`forge` **mode** (`v-model-agents/modes`, `Ctrl+5` / `/mode forge`) drives it. The gate is what makes
+`forge` **mode** (`v-model-agents/modes`, `/mode forge` or `--agent-mode forge` — it is outside
+`alt+a`'s cycle, which is the ordinary development lanes) drives it. The gate is what makes
 each arrow checkable:
 
 | step | command | what it refuses |
@@ -139,7 +140,8 @@ The pi tiers that would close the rest are designed in
 read-only, `specs/` read-write — for the filesystem ones.
 
 What **is** shipped is the coarse pi belt: the **`forge` agent mode**
-(`v-model-agents/modes`, `Ctrl+5` / `/mode forge`). Full tools, unrestricted shell, the machinery
+(`v-model-agents/modes`, `/mode forge` or `--agent-mode forge`). Full tools, unrestricted shell,
+the machinery
 trees denied at `tool_call` (`.claude`, `.codex`, `.agents`, `.pi`, `.github`, `.beads`,
 `.harness`, `harness`, `gate`), a guaranteed `subagent`, and a prompt contract that makes a
 session work the way the harness works — claim, test-first, reviewed handoff. It is mode-level

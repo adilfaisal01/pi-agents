@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased]
+
+- **`test` mode: the other half of `build`'s boundary.** `build` writes source and may never
+  write a test; `test` writes a test and may never write source. The two are the *same list*
+  in two places (`build`'s `writeDeny`, `test`'s `writeScope`) and the selftest asserts they
+  are equal, so the lanes cannot drift. The shells mirror it: `build` keeps the unrestricted
+  shell and no test writes, `test` keeps the test writes and a read-only shell. Why a mode
+  and not an instruction: an agent that can edit both sides can always reach green by editing
+  whichever side is easier, and a suite that moved to meet its implementation proves nothing.
+- **A scope entry may be a glob.** `writeScope`/`writeDeny` entries were path prefixes only,
+  which cannot name the common case — a suite colocated with the code it covers. An entry
+  containing `*` or `?` is now matched as a glob (a double star spans path segments, a single
+  star stays inside one), so `**/*.test.ts`, `**/*_test.*` and `**/test_*` are expressible.
+  Plain entries keep prefix semantics, so no existing profile changes meaning. The test
+  surface is `tests`, `spec`, `conftest.py`, `pyproject.toml`, `pytest.ini`, `tox.ini`,
+  `setup.cfg`, plus those three shapes and `**/*.spec.*` — and `build` denies the colocated
+  shapes too now, not only the directories.
+- **`forge` leaves the cycle.** The cycle is the ordinary development lanes — `oracle` →
+  `plan` → `build` → `test` → `yolo`, `Ctrl+1..5` in that order. `forge` keeps its mode, its
+  prompt and its machinery guards, and is reached by name (`/mode forge`, `--agent-mode
+  forge`); `/mode` lists it under `other:`. Cycle membership and existence are separate
+  facts.
+- **Help text derives the mode list** instead of restating it. `/mode`'s and
+  `--agent-mode`'s descriptions were hand-written name lists and had already gone stale; they
+  are built from the shipped profile now.
+- `test` badge colour is `success` — the one mode whose token is unambiguously its own.
+
 ## [0.2.9] - 2026-11-30
 
 - **`/init` writes a repo's `AGENTS.md`, in two styles.** One prompt template

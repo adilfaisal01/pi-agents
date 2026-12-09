@@ -37,6 +37,7 @@ const ok = (name, cond, detail = "") => {
 function makePi(state) {
 	const handlers = new Map();
 	const shortcuts = new Map();
+	const commands = new Map();
 	// pi.events: the shared bus other extensions listen on; recorded so the test can read what
 	// this extension published, and can play the other side of a query.
 	const busHandlers = new Map();
@@ -56,7 +57,7 @@ function makePi(state) {
 		events,
 		on: (name, fn) => handlers.set(name, fn),
 		registerFlag() {},
-		registerCommand() {},
+		registerCommand: (name, def) => commands.set(name, def),
 		registerShortcut: (key, def) => shortcuts.set(key, def),
 		getFlag: () => state.flag ?? "",
 		getActiveTools: () => [...state.active],
@@ -103,7 +104,7 @@ function makePi(state) {
 			select: async () => undefined,
 		},
 	};
-	return { pi, ctx, handlers, shortcuts, events };
+	return { pi, ctx, handlers, shortcuts, events, commands };
 }
 
 // A throwaway git repo so the drift audit has a real tree to snapshot.
@@ -122,7 +123,12 @@ function makeRepo() {
 	writeFileSync(path.join(dir, "harness", "run-task.sh"), "#!/usr/bin/env bash\nexit 0\n");
 	writeFileSync(path.join(dir, ".claude", "hooks", "deny.sh"), "#!/usr/bin/env bash\nexit 0\n");
 	writeFileSync(path.join(dir, "src", "app.py"), "value = 1\n");
+	// A colocated test is the case a directory-only scope cannot name, so the fixture has
+	// to carry one: `**/*.test.*` is what reaches it.
+	writeFileSync(path.join(dir, "src", "app.test.ts"), "test('app', () => {});\n");
 	writeFileSync(path.join(dir, "tests", "test_app.py"), "def test_x():\n    assert True\n");
+	mkdirSync(path.join(dir, "spec"), { recursive: true });
+	writeFileSync(path.join(dir, "spec", "app_spec.rb"), "describe 'app' do end\n");
 	writeFileSync(path.join(dir, "docs", "ledger.md"), "# ledger\n");
 	writeFileSync(path.join(dir, "pyproject.toml"), "[tool.pytest.ini_options]\naddopts = \"\"\n");
 	git("add", "-A");
@@ -154,7 +160,7 @@ const state = {
 	bus: [],
 	statuses: [],
 };
-const { pi, ctx, handlers, shortcuts, events } = makePi(state);
+const { pi, ctx, handlers, shortcuts, events, commands } = makePi(state);
 const ext = await import(path.join(HERE, "index.ts"));
 ext.default(pi);
 
@@ -311,16 +317,16 @@ state.messages.length = 0;
 state.messages.length = 0;
 await shortcuts.get("ctrl+3").handler(ctx); // build
 await tick();
-shortcuts.get("alt+a").handler(ctx); // → yolo, synchronous burst
-shortcuts.get("alt+a").handler(ctx); // → forge
+shortcuts.get("alt+a").handler(ctx); // → test, synchronous burst
+shortcuts.get("alt+a").handler(ctx); // → yolo
 await tick();
 ok(
 	"two coalesced presses advance two steps",
-	state.entries.at(-1)?.data?.mode === "forge",
+	state.entries.at(-1)?.data?.mode === "yolo",
 	JSON.stringify(state.entries.map((e) => e.data?.mode)),
 );
 const republished = state.bus.filter((e) => e.channel === "agent-modes:state").at(-1)?.data;
-ok("every switch republishes the mode", republished?.name === "forge", JSON.stringify(republished));
+ok("every switch republishes the mode", republished?.name === "yolo", JSON.stringify(republished));
 await shortcuts.get("ctrl+1").handler(ctx); // back to oracle
 await tick();
 state.messages.length = 0;
@@ -348,10 +354,70 @@ for (const locked of ["tests/test_app.py", "pyproject.toml", "conftest.py"]) {
 }
 r = await call("edit", { path: "tests/nested/test_deep.py", oldText: "a", newText: "b" });
 ok("build refuses a new test file under a subdirectory", r?.block === true);
+// The glob half of the surface: a colocated test is a test wherever it sits.
+for (const colocated of ["src/app.test.ts", "pkg/loop_test.go", "src/test_helpers.py"]) {
+	r = await call("write", { path: colocated, content: "x" });
+	ok(`build refuses the colocated shape: ${colocated}`, r?.block === true, String(r?.reason ?? ""));
+}
+r = await call("write", { path: "src/app.ts", content: "// source\n" });
+ok("build still writes ordinary source beside a tested file", r === undefined, String(r?.reason ?? ""));
 // The remote guard is per mode: the same call oracle refuses is a build write.
 ok("build carries the github proxy", state.active.includes("mcp__github"), JSON.stringify(state.active));
 r = await call("mcp__github", { tool: "merge_pull_request", args: { pull_number: 12 } });
 ok("build writes the remote", r === undefined, String(r?.reason ?? ""));
+
+// --- test mode: the same boundary, seen from the other side -----------------
+await shortcuts.get("ctrl+4").handler(ctx); // test
+await tick();
+ok("ctrl+4 reaches test mode", state.entries.at(-1)?.data?.mode === "test");
+ok(
+	"test keeps the write tools",
+	state.active.includes("edit") && state.active.includes("write"),
+	JSON.stringify(state.active),
+);
+for (const writable of ["tests/test_app.py", "src/app.test.ts", "pkg/deep/x_test.go", "spec/app_spec.rb", "conftest.py", "pyproject.toml"]) {
+	r = await call("write", { path: writable, content: "def test_y():\n    assert True\n" });
+	ok(`test writes the test surface: ${writable}`, r === undefined, String(r?.reason ?? ""));
+}
+for (const source of ["src/app.py", "src/app.ts", "README.md"]) {
+	r = await call("write", { path: source, content: "x" });
+	ok(`test refuses source: ${source}`, r?.block === true, String(r?.reason ?? ""));
+}
+r = await call("edit", { path: "src/app.py", oldText: "value = 2", newText: "value = 3" });
+ok("test cannot edit source", r?.block === true, String(r?.reason ?? ""));
+ok(
+	"the scope refusal names the test surface",
+	String(r?.reason).includes("tests") && String(r?.reason).includes(".test."),
+	String(r?.reason),
+);
+// The shell completes the trade: build has the unrestricted shell and no test writes;
+// test has the test writes and no shell escape into source.
+r = await call("bash", { command: "pytest tests/ -q" });
+ok("test runs the suite", r === undefined, String(r?.reason ?? ""));
+for (const cmd of ["echo x > src/app.py", "rm -rf tests", "git commit -am wip"]) {
+	r = await call("bash", { command: cmd });
+	ok(`test refuses a shell write: ${cmd}`, r?.block === true, String(r?.reason ?? ""));
+}
+r = await call("mcp__github", { tool: "get_pull_request", args: { pull_number: 12 } });
+ok("test reads the remote", r === undefined, String(r?.reason ?? ""));
+
+// Single star vs double star, on a throwaway scope: `*` stays inside one segment, the double
+// form spans them. The shipped surface only exercises the double-star case, so this is where
+// the difference is asserted.
+const globOverride = path.join(repo.dir, "agent-modes.glob.json");
+writeFileSync(globOverride, JSON.stringify({ modes: { test: { writeScope: ["src/*.ts"] } } }));
+process.env.PI_AGENT_MODES_CONFIG = globOverride;
+await handlers.get("session_start")({}, ctx);
+await tick();
+await shortcuts.get("ctrl+4").handler(ctx); // test
+await tick();
+ok(
+	"a single star reaches its own segment",
+	(await call("write", { path: "src/x.ts", content: "x" })) === undefined,
+);
+r = await call("write", { path: "src/deep/x.ts", content: "x" });
+ok("a single star does not cross a segment", r?.block === true, String(r?.reason ?? ""));
+delete process.env.PI_AGENT_MODES_CONFIG;
 
 // Bash policy on the oracle-mode profile.
 await shortcuts.get("ctrl+1").handler(ctx); // oracle
@@ -462,13 +528,13 @@ for (const tool of [
 	ok(`oracle refuses ${tool}`, r?.block === true, String(r?.reason ?? ""));
 }
 
-// --- forge mode: autonomous work, but never its own machinery ----------------
-const forgeMode = JSON.parse(readFileSync(path.join(HERE, "config.json"), "utf8"));
+// --- the shipped profile: one boundary, two lanes ---------------------------
+const shipped = JSON.parse(readFileSync(path.join(HERE, "config.json"), "utf8"));
 
 // The remote is reachable from every mode, and whether a mode may WRITE it is stated
 // per mode rather than inherited from whatever the session happened to have active.
-for (const name of forgeMode.order) {
-	const mode = forgeMode.modes[name];
+for (const name of shipped.order) {
+	const mode = shipped.modes[name];
 	ok(
 		`${name} carries the github proxy`,
 		Array.isArray(mode?.tools) && mode.tools.includes("mcp__github"),
@@ -478,29 +544,83 @@ for (const name of forgeMode.order) {
 for (const name of ["oracle", "plan"]) {
 	ok(
 		`${name} declares the remote read-only`,
-		(forgeMode.modes[name]?.mcpReadOnly ?? []).includes("github"),
-		JSON.stringify(forgeMode.modes[name]?.mcpReadOnly),
+		(shipped.modes[name]?.mcpReadOnly ?? []).includes("github"),
+		JSON.stringify(shipped.modes[name]?.mcpReadOnly),
 	);
 }
-for (const name of ["build", "yolo", "forge"]) {
+for (const name of ["build", "test", "yolo", "forge"]) {
 	ok(
 		`${name} does not restrict the remote`,
-		(forgeMode.modes[name]?.mcpReadOnly ?? []).length === 0,
-		JSON.stringify(forgeMode.modes[name]?.mcpReadOnly),
+		(shipped.modes[name]?.mcpReadOnly ?? []).length === 0,
+		JSON.stringify(shipped.modes[name]?.mcpReadOnly),
 	);
 }
 
-ok("forge ships in the cycle order", forgeMode.order.includes("forge"), JSON.stringify(forgeMode.order));
 ok(
-	"forge ships a prompt contract",
-	Boolean(forgeMode.modes?.forge?.promptFile) &&
-		existsSync(path.join(HERE, forgeMode.modes.forge.promptFile)),
-	String(forgeMode.modes?.forge?.promptFile),
+	"the cycle is oracle → plan → build → test → yolo",
+	JSON.stringify(shipped.order) === JSON.stringify(["oracle", "plan", "build", "test", "yolo"]),
+	JSON.stringify(shipped.order),
+);
+// The pair, stated as a property rather than as two lists that can drift: whatever build
+// may never write is exactly what test may write, and the shells mirror it.
+ok(
+	"build and test are one list seen from two sides",
+	JSON.stringify(shipped.modes.build?.writeDeny) === JSON.stringify(shipped.modes.test?.writeScope),
+	`build.writeDeny=${JSON.stringify(shipped.modes.build?.writeDeny)} test.writeScope=${JSON.stringify(shipped.modes.test?.writeScope)}`,
+);
+ok(
+	"build keeps the unrestricted shell, test keeps the read-only one",
+	shipped.modes.build?.bash === "all" && shipped.modes.test?.bash === "safe",
+	`build=${shipped.modes.build?.bash} test=${shipped.modes.test?.bash}`,
+);
+for (const name of ["test", "forge"]) {
+	ok(
+		`${name} ships a prompt contract`,
+		Boolean(shipped.modes?.[name]?.promptFile) &&
+			existsSync(path.join(HERE, shipped.modes[name].promptFile)),
+		String(shipped.modes?.[name]?.promptFile),
+	);
+}
+// Forge left the cycle when `test` took its slot: it is still a mode, reached by name
+// (`/mode forge`, `--agent-mode forge`) rather than by a step or a jump key.
+ok(
+	"forge is out of the cycle and still a mode",
+	!shipped.order.includes("forge") && Boolean(shipped.modes.forge),
+	JSON.stringify(shipped.order),
 );
 
-await shortcuts.get("ctrl+5").handler(ctx); // forge
+// `/mode` with no argument is the one surface that has to show both: the cycle in cycle
+// order, then the modes kept outside it, marked as such — a mode out of the cycle must not
+// become unreachable from the menu as well as from the keyboard.
+let menuLabels;
+const realSelect = ctx.ui.select;
+ctx.ui.select = async (_title, labels) => {
+	menuLabels = labels;
+	return undefined;
+};
+await commands.get("mode").handler("", ctx);
+ctx.ui.select = realSelect;
+ok(
+	"the menu lists the cycle in cycle order",
+	menuLabels?.slice(0, 5).map((label) => label.split(" ")[0]).join(",") === "oracle,plan,build,test,yolo",
+	JSON.stringify(menuLabels),
+);
+ok(
+	"the menu lists a mode outside the cycle, and says so",
+	menuLabels?.some((label) => label.startsWith("forge") && label.includes("not in the cycle")),
+	JSON.stringify(menuLabels),
+);
+
+// Forge is reached the way a session reaches any mode the cycle does not list.
+state.flag = "forge";
+await handlers.get("session_start")({}, ctx);
 await tick();
-ok("ctrl+5 reaches forge mode", state.entries.at(-1)?.data?.mode === "forge");
+state.flag = "";
+ok(
+	"--agent-mode reaches a mode the cycle does not list",
+	state.entries.at(-1)?.data?.mode === "forge",
+	JSON.stringify(state.entries.map((e) => e.data?.mode)),
+);
 ok(
 	"forge keeps the write tools",
 	state.active.includes("edit") && state.active.includes("write"),
