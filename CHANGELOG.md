@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.2.10] - 2026-12-09
 
 - **`test` mode: the other half of `build`'s boundary.** `build` writes source and may never
   write a test; `test` writes a test and may never write source. The two are the *same list*
