@@ -548,7 +548,7 @@ for (const name of ["oracle", "plan"]) {
 		JSON.stringify(shipped.modes[name]?.mcpReadOnly),
 	);
 }
-for (const name of ["build", "test", "yolo", "forge"]) {
+for (const name of ["build", "test", "yolo"]) {
 	ok(
 		`${name} does not restrict the remote`,
 		(shipped.modes[name]?.mcpReadOnly ?? []).length === 0,
@@ -573,7 +573,8 @@ ok(
 	shipped.modes.build?.bash === "all" && shipped.modes.test?.bash === "safe",
 	`build=${shipped.modes.build?.bash} test=${shipped.modes.test?.bash}`,
 );
-for (const name of ["test", "forge"]) {
+// Every mode ships the contract it is told by, so none can be left without one.
+for (const name of shipped.order) {
 	ok(
 		`${name} ships a prompt contract`,
 		Boolean(shipped.modes?.[name]?.promptFile) &&
@@ -581,17 +582,22 @@ for (const name of ["test", "forge"]) {
 		String(shipped.modes?.[name]?.promptFile),
 	);
 }
-// Forge left the cycle when `test` took its slot: it is still a mode, reached by name
-// (`/mode forge`, `--agent-mode forge`) rather than by a step or a jump key.
-ok(
-	"forge is out of the cycle and still a mode",
-	!shipped.order.includes("forge") && Boolean(shipped.modes.forge),
-	JSON.stringify(shipped.order),
-);
 
 // `/mode` with no argument is the one surface that has to show both: the cycle in cycle
-// order, then the modes kept outside it, marked as such — a mode out of the cycle must not
-// become unreachable from the menu as well as from the keyboard.
+// order, then any mode a profile defines outside it, marked as such — a mode out of the
+// cycle must not become unreachable from the menu as well as from the keyboard. No shipped
+// mode is off-cycle any more, so the case comes from an override, which is exactly how a
+// user adds one.
+const offCycleOverride = path.join(repo.dir, "agent-modes.offcycle.json");
+writeFileSync(
+	offCycleOverride,
+	JSON.stringify({
+		modes: { audit: { label: "audit", badge: "audit", tools: ["read", "bash"], bash: "safe" } },
+	}),
+);
+process.env.PI_AGENT_MODES_CONFIG = offCycleOverride;
+await handlers.get("session_start")({}, ctx);
+await tick();
 let menuLabels;
 const realSelect = ctx.ui.select;
 ctx.ui.select = async (_title, labels) => {
@@ -607,41 +613,22 @@ ok(
 );
 ok(
 	"the menu lists a mode outside the cycle, and says so",
-	menuLabels?.some((label) => label.startsWith("forge") && label.includes("not in the cycle")),
+	menuLabels?.some((label) => label.startsWith("audit") && label.includes("not in the cycle")),
 	JSON.stringify(menuLabels),
 );
-
-// Forge is reached the way a session reaches any mode the cycle does not list.
-state.flag = "forge";
+// …and the same mode is reachable by name, which is the only route it has.
+state.flag = "audit";
 await handlers.get("session_start")({}, ctx);
 await tick();
 state.flag = "";
 ok(
 	"--agent-mode reaches a mode the cycle does not list",
-	state.entries.at(-1)?.data?.mode === "forge",
+	state.entries.at(-1)?.data?.mode === "audit",
 	JSON.stringify(state.entries.map((e) => e.data?.mode)),
 );
-ok(
-	"forge keeps the write tools",
-	state.active.includes("edit") && state.active.includes("write"),
-	JSON.stringify(state.active),
-);
-ok("forge guarantees the subagent tool", state.active.includes("subagent"));
-r = await call("write", { path: "src/app.py", content: "value = 3\n" });
-ok("forge writes source", r === undefined, String(r?.reason ?? ""));
-for (const machinery of ["harness/run-task.sh", ".claude/hooks/deny.sh", ".beads/x.json", "gate/run-tests.sh"]) {
-	r = await call("write", { path: machinery, content: "x" });
-	ok(`forge refuses the machinery: ${machinery}`, r?.block === true, String(r?.reason ?? ""));
-}
-r = await call("write", { path: "harness/run-task.sh", content: "x" });
-ok("forge refusal names the mode", String(r?.reason).includes("[forge]"), String(r?.reason));
-ok(
-	"forge refusal describes the machinery, not the test surface",
-	String(r?.reason).includes("forge machinery") && !String(r?.reason).includes("frozen test surface"),
-	String(r?.reason),
-);
-r = await call("bash", { command: "git commit -am wip" });
-ok("forge leaves the shell unrestricted", r === undefined, String(r?.reason ?? ""));
+delete process.env.PI_AGENT_MODES_CONFIG;
+await handlers.get("session_start")({}, ctx);
+await tick();
 
 // --- resume: a restore into a different mode has to announce itself ---------
 // A resumed process starts with no mode of its own and takes one from the transcript

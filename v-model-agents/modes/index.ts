@@ -1148,7 +1148,7 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 	// --- flag ---------------------------------------------------------------
 	// The list names the modes that always exist (the built-in profile) and points at the
 	// rest, because this runs before `config.json` is loaded: a hand-written list went stale
-	// twice — it still said `forge` after forge left the cycle, and never learned `test`.
+	// twice — it still named a mode that had left the cycle, and never learned a new one.
 	const builtinModes = `${Object.keys(DEFAULTS.modes).join("|")}, or any mode in config.json`;
 	pi.registerFlag("agent-mode", {
 		description: `Start in a given agent mode (${builtinModes})`,
@@ -1165,8 +1165,8 @@ export default function agentModesExtension(pi: ExtensionAPI): void {
 				setMode(requested, ctx);
 				return;
 			}
-			// The menu lists the cycle in cycle order, then the modes kept outside it (forge):
-			// a mode out of `order` has no step and no jump key, but it is still switchable.
+			// The menu lists the cycle in cycle order, then any mode a profile defines outside
+			// it: a mode out of `order` has no step and no jump key, but it is still switchable.
 			const cycle = config.order.filter((n) => config.modes[n]);
 			const listed = [...cycle, ...Object.keys(config.modes).filter((n) => !cycle.includes(n))];
 			const labels = listed.map((n) => {

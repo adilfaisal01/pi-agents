@@ -42,7 +42,6 @@ what you do in them.
 | `build` | source, never the test surface | unrestricted | read and write | implementing |
 | `test` | the test surface, never source | read-only + execute-class + `gh` reads | read and write | writing and running the tests a `build` lane may not touch |
 | `yolo` | anything | unrestricted | read and write | experiments; not a delivery mode |
-| `forge` | anything but the machinery | unrestricted | read and write, push/PR only through `forge-gate finish` | autonomous task execution — claim, test-first, reviewed handoff. Not in the cycle: reach it by name |
 
 The remote is part of every mode's tool set: `mcp__github` (one namespace proxy per server,
 so the operation name is what the guard sees) plus the `gh` CLI on the read subcommands of a
@@ -72,9 +71,8 @@ not reach `src/deep/x.ts`. The test surface is the same list for both lanes: `te
 
 Keys: `alt+a` cycles, `Ctrl+1..5` jump straight to `oracle` / `plan` / `build` / `test` /
 `yolo`, `Ctrl+Shift+M` toggles oracle ↔ build. (Not `Tab` — that must stay
-accept-completion.) `forge` is outside the cycle, so it has no jump key: `/mode forge` or
-`--agent-mode forge` reaches it. Commands: `/mode` opens a menu (the cycle, in cycle order,
-then the modes outside it marked `(not in the cycle)`), `/mode <name>` switches,
+accept-completion.) Commands: `/mode` opens a menu (the cycle, in cycle order, then any mode a
+profile defines outside it marked `(not in the cycle)`), `/mode <name>` switches,
 `--agent-mode <name>` starts a session already in one. The mode persists per session and is
 restored on resume; a brand-new session enters `config.default`.
 
@@ -84,7 +82,7 @@ The badge, the footer status and the prompt box's accent bar are painted with a 
 not a hex value: `Theme.fg()` resolves the name through the active theme and throws `Unknown
 theme color: <name>` for anything else, and a theme rejects custom keys under `colors`, so only
 pi's documented tokens exist. pi ships four semantic foreground tokens and this package ships
-six modes:
+five modes:
 
 | mode | token | what that token is for |
 | --- | --- | --- |
@@ -93,23 +91,21 @@ six modes:
 | `build` | `mdListBullet` | markdown list bullets |
 | `test` | `success` | the one thing a test lane is for |
 | `yolo` | `error` | danger |
-| `forge` | `customMessageLabel` | labels on custom-message blocks |
 
-`build` and `forge` borrow the two content tokens with the smallest visual footprint, which
-means **the theme decides their hue**; in pi's shipped `dark` theme both resolve to violet,
-so they read alike there, while `test` sits on `success` and is the one mode whose colour is
-unambiguously its own. To make the borrowed pair deliberate, add two variables to your theme
-and point those tokens at them (pi hot-reloads the active user theme,
+`build` borrows a content token with the smallest visual footprint, which means **the theme
+decides its hue**; in pi's shipped `dark` theme it resolves to violet, while the other four sit
+on semantic tokens and are the theme's own. To make `build`'s colour deliberate, add a variable
+to your theme and point that token at it (pi hot-reloads the active user theme,
 `~/.pi/agent/themes/<name>.json`):
 
 ```json
-"vars":   { "modePurple": "#b98cff", "modeTeal": "#4fd1c5" },
-"colors": { "mdListBullet": "modePurple", "customMessageLabel": "modeTeal" }
+"vars":   { "modePurple": "#b98cff" },
+"colors": { "mdListBullet": "modePurple" }
 ```
 
 Those two lines go inside the existing theme object — a theme is validated whole, so replace
 its `vars`/`colors` entries rather than shipping a file with only these keys. If you would
-rather not repaint list bullets and custom-message labels at all, set `color` per mode in
+rather not repaint list bullets at all, set `color` per mode in
 `~/.pi/agent/agent-modes.json`: the override layer beats `config.json` and survives
 `pi update`.
 
@@ -129,39 +125,6 @@ new item — writing the code is not completing the step.
 
 `todo` is listed in every mode's `tools`, so the ledger survives a switch: the list is one
 piece of state, not one per mode.
-
-### `forge` — spec-first work, with the exception it needs
-
-`forge` is for autonomous work that has to be **traceable**: it runs the intake pipeline instead of
-writing code and describing it afterwards. It is **not part of the cycle** (`alt+a`, `Ctrl+1..5`):
-the cycle is the ordinary development lanes, and forge is a workflow you enter deliberately, by
-`/mode forge` or `--agent-mode forge`. Its profile, its prompt and its guards ship unchanged — a
-mode's place in the cycle and its existence are separate facts.
-
-```text
-objective → spec (specs/NNN-<slug>/) → Gate A (human ratifies) → numbered tasks T001…
-          → build each (tests run by the gate) → review each → one reviewed PR
-```
-
-The pieces: the `forge` skills (clarify, spec-authoring, decompose), the role contracts (`architect`,
-`builder`, `spec-reviewer`, `disposition`), and **`forge-gate`** — the deterministic tier that
-scaffolds the spec, runs the nine invariants, refuses a ratification off a TTY, executes each task's
-`dod_tests` itself, checks a task's commit against its declared `scope`, and refuses to open the PR
-while any of that is missing. Nothing is "done" because an agent said so.
-
-It is the only mode whose prompt contract alters a rule that applies everywhere else, so the terms
-are explicit:
-
-- **Commits.** Only in the worktrees **`forge-gate claim` creates** (`<repo>.forge/<slug>/` on
-  `forge/<slug>`, and `<repo>.forge/<slug>/<T00N>/` on `forge/<slug>-<T00N>`), only after `ratify`
-  has landed and `analyze` passes, and push/PR only through `forge-gate finish`. The user's checkout
-  is never the place work happens. Never `main`, never a tag, no amend, no force-push.
-- **Review.** Per task, the correctness lane on that task's diff; before the PR, both lanes plus
-  `disposition` on the whole branch. In a forge harness checkout the harness owns PR review, so the
-  session dispatches none.
-
-The gate is the coarse belt. OS-level confinement (gondolin's mounts) is the fine one, and the
-worktree plus the repo's git hooks remain the boundary that actually binds a commit.
 
 ## Overrides
 

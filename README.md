@@ -1,12 +1,12 @@
 # pi-agents
 
 One workspace for the Pi agent tools: per-mode permissions, a two-model code review, the
-`subagent` dispatch tool, a review gate, a lane-provisioning helper, and the shinro-forge
-architect workflow (five skills, four role contracts).
+`subagent` dispatch tool, a review gate, a lane-provisioning helper, a todo-driven task
+queue, and `/init`.
 
 | Directory | What it is |
 | --- | --- |
-| [`v-model-agents/`](v-model-agents/) | Agent modes as a pi package (oracle / plan / build / test / yolo, plus forge by name), plus the optional V-model discipline: rows-and-waves gate, freeze/pin, lock-check |
+| [`v-model-agents/`](v-model-agents/) | Agent modes as a pi package (oracle / plan / build / test / yolo), plus the optional V-model discipline: rows-and-waves gate, freeze/pin, lock-check |
 | [`code-review-swarm/`](code-review-swarm/) | Two-model parallel code review; emits one SEV1–SEV4 table |
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
 | [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) — shipped by this package, not installed separately |
@@ -14,11 +14,11 @@ architect workflow (five skills, four role contracts).
 | [`repo-init/`](repo-init/README.md) | `/init` — writes a repo's `AGENTS.md`. `/init` (or `/init house`) emits the house digest: read-first, verify commands, rules, traps. `/init claude` emits Claude-Code-style discovery with model-chosen sections. Both write the same file; a prompt template, not an extension |
 | [`review-lanes/`](review-lanes/) | Lane provisioning: a checkout at a commit, and proof the code it ran came from there |
 | [`review-gate/`](review-gate/) | `swarm-gate`: turns the swarm into an exit code, with a loop guard and a round budget |
-| [`forge/`](forge/README.md) | The shinro-forge architect workflow as a pi package surface: the `clarify`, `spec-authoring`, `decompose`, `forge-review` and `forge-workflow` skills, plus the `architect` / `builder` / `spec-reviewer` / `disposition` role contracts |
 
-Four of the five are imported repositories, preserved with their own history (git subtree);
-`review-gate/`, `task-queue/` and the package-level scripts and manifest were written in this
-tree. Every script derives its own paths, so nothing depends on where the checkout lives.
+Four are imported repositories, preserved with their own history (git subtree);
+`review-gate/`, `task-queue/`, `repo-init/` and the package-level scripts and manifest were
+written in this tree; and `pi-tui-prompt-box/` is a fork of a third-party package, changed in
+place. Every script derives its own paths, so nothing depends on where the checkout lives.
 Provenance and imported commits: [NOTICES.md](NOTICES.md).
 
 ## Requirements
@@ -33,12 +33,12 @@ Provenance and imported commits: [NOTICES.md](NOTICES.md).
 ### From git — the supported channel
 
 ```bash
-pi install git:github.com/adilfaisal01/pi-agents@v0.2.4
+pi install git:github.com/adilfaisal01/pi-agents@v0.3.0
 ```
 
 That is one package, and one entry in `pi list`: both extensions (the modes, the `subagent`
-tool, and the prompt box), both skills, the `/review` and `/init` templates, the two review lane agents,
-and the five forge skills with their four role contracts. Nothing is installed by path,
+tool, and the prompt box), both skills, the `/review` and `/init` templates, and the two
+review lane agents. Nothing is installed by path,
 including `pi-tui-prompt-box/` — the fork is declared in the manifest like the rest. It is
 cloned to
 `~/.pi/agent/git/github.com/adilfaisal01/pi-agents` and pinned to the tag — `pi update
@@ -97,8 +97,8 @@ the form that cannot be misread when the file moves.
 
 Agent definitions need no install step either. The root manifest declares `pi.agents`, the
 `subagent` tool reads that key out of the package manifest at its own location, so
-`review-correctness`, `review-quality` and the four forge roles are discovered as *package*
-agents from the clone or the checkout. `code-review-swarm/scripts/install.sh` and the
+`review-correctness` and `review-quality` are discovered as *package* agents from the clone
+or the checkout. `code-review-swarm/scripts/install.sh` and the
 `~/.pi/agent/agents/` symlinks it writes exist for the other case — `code-review-swarm/`
 installed on its own, without the bundle and without that extension — and a symlink placed
 there outranks the package copy of the same name.
@@ -155,55 +155,6 @@ It is not part of `@adilfaisal01/pi-agents`, so the install above does not pull 
 installing it changes nothing on its own — you (or a prompt you write) drive the loop, and
 the gate fires on a finished change either way.
 
-## The forge architect workflow
-
-`forge/` carries the shinro-forge intake workflow on the package surface, so a pi session gets
-it without sitting inside a forge checkout:
-
-**The pipeline is the point:** `objective → spec → Gate A (human) → numbered tasks → build each →
-review each → one PR`, with an append-only `specs/NNN-<slug>/records.jsonl` beside it. `forge-gate`
-(`forge/bin/`, a `bin` entry) is the deterministic tier: it scaffolds the spec, runs the nine
-invariants, refuses a ratification off a TTY, executes each task's `dod_tests` itself, checks a
-task's commit against its declared `scope`, and refuses the PR while any of that is missing. Design:
-[`docs/forge-intake-pipeline-plan.md`](docs/forge-intake-pipeline-plan.md).
-
-- **Skills** (`forge/skills/`): `clarify` (the one-question-at-a-time loop that bounds
-  *questions*, never coverage), `spec-authoring` (stories, FR-NNN, measurable SC-NNN),
-  `decompose` (the machine-parseable Task Breakdown), `forge-review` (two-model PR review,
-  bridged to the forge's machine-checkable record), `forge-workflow` (bead → worktree →
-  test-first → PR in a harness checkout).
-- **Role contracts** (`forge/agents/`, read by the `subagent` tool via `pi.agents`):
-  `architect` (writes only under `specs/`, never ratifies), `builder` (only under `sandbox/`,
-  never merges), and the read-only `spec-reviewer` and `disposition`.
-
-There is no `reviewer` here, deliberately: one model reviewing a PR cannot make its own
-agreement evidence, so a forge PR review is the **code-review-swarm** — two lanes, two
-models — with `forge-review` turning the merged SEV1–SEV4 table into the sentinel-bounded
-JSON block the harness extracts for `.harness/review/<pr>.json` and the `disposition`
-adjudicator. Both lanes feed it; quality findings are normalised, not filtered out.
-
-**The roles run on different models.** A dispatched role's model comes from
-`subagent-models.json` (user + project layers, keyed by agent name) so the agent files stay
-portable; the architect *as the session* takes the `forge` mode's `model` from an override file;
-and a PR review takes its model from the forge's own `harness/reviewers.config` when the harness
-owns it, or from the swarm lanes when it does not. [forge/README.md](forge/README.md#role--model)
-has the table and a worked map.
-
-These are the **pi render** of the forge's skills and roles, and pi's rendering is a real
-difference, not a formatting one: `ask_user_question` is named literally, and every claim
-that a hook enforces something is replaced by what actually enforces it here. The forge's
-`.claude/hooks/**` gates do **not** fire under pi — neither do its `Stop` and `PostToolUse`
-hooks. What does hold is host-side (the harness floors: `intake.sh spec-review`'s captured
-verdict, the TTY-gated `ratify`, Gate B `analyze`; the git hooks; the human merge) plus two
-pi-shaped facts: a dispatched role gets exactly the tools and `write_scope` in its contract,
-and a headless pi run has no ask tool at all. The pi tiers that would close the rest — an
-`architect`/`builder` agent mode and gondolin's mounts — are planned, not shipped
-([the port plan](docs/forge-architect-port-plan.md)).
-
-The skills read `harness/intake-categories.json` and `templates/spec-template.md` from the
-repo they are used in; they ship the protocol, not the harness. Provenance and the relation
-to the forge's own copies: [forge/README.md](forge/README.md).
-
 ## Verifying a checkout
 
 Everything below runs without dispatching a model:
@@ -214,8 +165,6 @@ bash code-review-swarm/scripts/selftest.sh   # frontmatter, lane contracts, both
 bash review-lanes/check.sh                   # syntax + lane self-test in a throwaway repo
 bash review-gate/check.sh                    # stub-lane suite: policy, exit codes, ledger, cross-file contracts
 bash task-queue/check.sh                     # /queue: delivery mode, the todo instruction, and that it stays an alias
-bash forge/check-role-models.sh              # the role→model sample: keys match the shipped roles, ids resolve
-bash forge/check-gate.sh                     # 36 gate fixtures: nine invariants, ratify-off-a-TTY, scope escapes
 bash scripts/check-package.sh                # everything above, plus manifest and packed-tarball checks
 ```
 

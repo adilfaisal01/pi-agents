@@ -1,7 +1,7 @@
 {
   "name": "@adilfaisal01/pi-agents",
-  "version": "0.2.10",
-  "description": "Per-mode capability profiles, a two-model code review with its gate, isolated subagent dispatch, and the shinro-forge architect workflow (skills + role contracts) — as one install.",
+  "version": "0.3.0",
+  "description": "Per-mode capability profiles, a two-model code review with its gate, isolated subagent dispatch, a review gate, and a todo-driven task queue — as one install.",
   "license": "MIT",
   "author": "Adil Faisal",
   "type": "module",
@@ -21,8 +21,6 @@
     "code-review",
     "subagent",
     "review",
-    "architect",
-    "spec-intake",
     "skills"
   ],
   "engines": {
@@ -30,8 +28,7 @@
   },
   "bin": {
     "swarm-gate": "review-gate/bin/swarm-gate",
-    "review-lanes": "review-lanes/bin/review-lanes",
-    "forge-gate": "forge/bin/forge-gate"
+    "review-lanes": "review-lanes/bin/review-lanes"
   },
   "pi": {
     "extensions": [
@@ -42,16 +39,14 @@
     ],
     "skills": [
       "./v-model-agents/skills",
-      "./code-review-swarm/skills",
-      "./forge/skills"
+      "./code-review-swarm/skills"
     ],
     "prompts": [
       "./code-review-swarm/prompts",
       "./repo-init/prompts"
     ],
     "agents": [
-      "./code-review-swarm/agents",
-      "./forge/agents"
+      "./code-review-swarm/agents"
     ],
     "changelogPath": "./CHANGELOG.md"
   },
@@ -78,14 +73,6 @@
     "code-review-swarm/README.md",
     "repo-init/prompts",
     "repo-init/README.md",
-    "forge/skills",
-    "forge/agents",
-    "forge/templates",
-    "forge/bin",
-    "forge/check-gate.sh",
-    "forge/README.md",
-    "forge/subagent-models.example.json",
-    "forge/check-role-models.sh",
     "pi-subagent/index.ts",
     "pi-subagent/agents.ts",
     "pi-subagent/README.md",

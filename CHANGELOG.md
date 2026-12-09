@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0] - 2026-12-09
+
+- **The forge is gone.** `forge/` (the five skills, four role contracts, the templates, the
+  `forge-gate` bin and its two check scripts), the `forge` agent mode with its prompt
+  contract, and the three `docs/forge-*.md` design documents are removed, together with
+  every reference to them — the manifest's `pi.skills` / `pi.agents` / `bin` / `files`
+  entries and two of them from the keyword list, `scripts/check-package.sh`'s two suites,
+  the README's repo map and its whole "forge architect workflow" section, `repo-init`'s
+  "run it in `build`, `yolo` or `forge`", and the mode table in both READMEs. A breaking
+  change for anyone installing the package: the `forge-gate` bin and the forge skills stop
+  arriving with it. Consumers pinned at `@v0.2.10` are unaffected, and the material stays
+  recoverable from history (`fe07708`, `4e82875`, `5751aa8`).
+- **The package is now:** five modes, the two-model review with its gate, `subagent`, lane
+  provisioning, the prompt box, `/queue` and `/init`. Nothing in it is spec-intake anymore.
+- **The forge-specific selftest block went with it** — the machinery-deny refusals were the
+  mode's own behaviour, not the package's. `/mode`'s menu still lists a mode a profile keeps
+  outside the cycle, so that case is now asserted with an override-defined mode instead of
+  with the shipped `forge` one, and every mode in the cycle is asserted to ship a prompt
+  contract (163 assertions).
+- Side effect worth naming: `scripts/check-package.sh` no longer runs the role-model probe
+  that was failing on any machine without an `anthropic` provider, so `npm run check` is
+  green again as shipped.
+
 ## [0.2.10] - 2026-12-09
 
 - **`test` mode: the other half of `build`'s boundary.** `build` writes source and may never

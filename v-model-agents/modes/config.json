@@ -143,38 +143,6 @@
       "bash": "all",
       "keepExtensions": true,
       "promptFile": "prompts/yolo.md"
-    },
-    "forge": {
-      "label": "forge",
-      "badge": "\u2692\ufe0f forge",
-      "color": "customMessageLabel",
-      "tools": [
-        "read",
-        "grep",
-        "find",
-        "ls",
-        "edit",
-        "write",
-        "subagent",
-        "todo",
-        "bash",
-        "mcp__github"
-      ],
-      "writeDeny": [
-        ".claude",
-        ".codex",
-        ".agents",
-        ".pi",
-        ".github",
-        ".beads",
-        ".harness",
-        "harness",
-        "gate"
-      ],
-      "writeDenyReason": "this mode may not edit the forge machinery (.claude, .codex, .agents, .pi, .github, .beads, .harness, harness, gate) \u2014 those trees are the floors that watch the agent. Say what the change is and why, and leave it to the human.",
-      "bash": "all",
-      "keepExtensions": true,
-      "promptFile": "prompts/forge.md"
     }
   }
 }

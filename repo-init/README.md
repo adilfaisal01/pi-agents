@@ -43,7 +43,7 @@ only the exact string `claude` selects the other spec.
 
 - **It needs a write-capable mode.** The template asks the agent to use `edit`/`write`.
   `oracle` — the default on a fresh session — drops both tools, and `plan` scopes writes
-  to `docs/**`, so `/init` is refused there. Run it in `build`, `yolo` or `forge`.
+  to `docs/**`, so `/init` is refused there. Run it in `build` or `yolo`.
 - **An existing `AGENTS.md` is updated, not replaced.** The template reads it first and
   keeps what is still true. Re-running `/init` after a refactor is the intended way to
   refresh it.
@@ -61,7 +61,7 @@ only the exact string `claude` selects the other spec.
 It ships with the package; nothing to add:
 
 ```bash
-pi install git:github.com/adilfaisal01/pi-agents@v0.2.10
+pi install git:github.com/adilfaisal01/pi-agents@v0.3.0
 ```
 
 Run `/reload` after installing or editing the template in an active session. The
