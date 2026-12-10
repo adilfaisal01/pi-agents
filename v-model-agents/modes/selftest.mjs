@@ -394,7 +394,33 @@ ok(
 // test has the test writes and no shell escape into source.
 r = await call("bash", { command: "pytest tests/ -q" });
 ok("test runs the suite", r === undefined, String(r?.reason ?? ""));
-for (const cmd of ["echo x > src/app.py", "rm -rf tests", "git commit -am wip"]) {
+// …and it runs it the way the repo actually does, not only as a bare `pytest`: the runner is
+// frequently named by the package manager or wrapped in the repo's own script.
+for (const cmd of [
+	"uv run pytest -q",
+	"uv run --extra dev python -m pytest -q",
+	"uv run ruff check .",
+	"npx vitest run",
+	"bun test",
+	"pnpm --filter api test",
+	"npm run test:unit",
+	"cargo nextest run",
+	"bash scripts/test.sh",
+	"./scripts/run-lint.sh --changed",
+]) {
+	r = await call("bash", { command: cmd });
+	ok(`test runs the suite through its own runner: ${cmd}`, r === undefined, String(r?.reason ?? ""));
+}
+for (const cmd of [
+	"echo x > src/app.py",
+	"rm -rf tests",
+	"git commit -am wip",
+	"bash scripts/deploy.sh",
+	"./scripts/release.sh --now",
+	"uv run python -c 'open(\"src/app.py\",\"w\")'",
+	"uv run pytest && rm -rf tests",
+	"bash -c 'cat > src/app.py'",
+]) {
 	r = await call("bash", { command: cmd });
 	ok(`test refuses a shell write: ${cmd}`, r?.block === true, String(r?.reason ?? ""));
 }

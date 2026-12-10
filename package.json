@@ -1,6 +1,6 @@
 {
   "name": "@adilfaisal01/pi-agents",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Per-mode capability profiles, a two-model code review with its gate, isolated subagent dispatch, a review gate, and a todo-driven task queue — as one install.",
   "license": "MIT",
   "author": "Adil Faisal",

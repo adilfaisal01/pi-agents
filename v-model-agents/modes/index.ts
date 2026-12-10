@@ -642,10 +642,19 @@ const SAFE_PATTERNS: RegExp[] = [
 	/^\s*mypy\b/,
 	/^\s*black\s+--check\b/,
 	/^\s*(npx\s+(--no-install\s+)?)?tsc\s+(--noEmit|-p)\b/,
-	/^\s*cargo\s+(test|check|build|clippy|metadata)\b/,
+	/^\s*cargo\s+(test|nextest\s+run|check|build|clippy|metadata)\b/,
 	/^\s*zig\s+build\b/,
 	/^\s*go\s+(test|build|vet)\b/,
-	/^\s*(npm|pnpm|yarn)\s+(test|run\s+(test|lint|check|typecheck))\b/,
+	/^\s*(npm|pnpm|yarn)\s+(--filter\s+\S+\s+)?(test|run\s+(test|lint|check|typecheck))/,
+	/^\s*(vitest|jest)\b/,
+	/^\s*bun\s+test\b/,
+	// The repo's own wrapper: a suite is often `./scripts/test.sh` rather than a bare tool.
+	// Running repository code is already trusted here — `pytest` imports `conftest.py` — so a
+	// test/lint script is the same class of trust, and the tracked-tree audit is the control
+	// for the ones that write by accident. The path must name a test/lint word and end in
+	// `.sh`; the character class keeps a chain (`;`, `&&`, `|`, redirects) out of it, and the
+	// name test is what stops `./scripts/deploy.sh` from inheriting this.
+	/^\s*(bash\s+|sh\s+)?(\.\/)?[^\s;|&<>]*\b(test|tests|testing|spec|specs|check|lint|verify)\b[^\s;|&<>]*\.sh\b/,
 	// The remote as evidence: a PR's diff, a run's log, an issue's text. Read
 	// subcommands only — the writes they mirror are in DESTRUCTIVE_PATTERNS above.
 	/^\s*gh\s+(pr|issue)\s+(view|list|diff|status|checks)\b/,
@@ -658,8 +667,18 @@ const SAFE_PATTERNS: RegExp[] = [
 
 function isSafeCommand(command: string): boolean {
 	const destructive = DESTRUCTIVE_PATTERNS.some((p) => p.test(command));
-	const safe = SAFE_PATTERNS.some((p) => p.test(command));
+	const safe = SAFE_PATTERNS.some((p) => p.test(command)) || SAFE_PATTERNS.some((p) => p.test(unwrapRunner(command)));
 	return !destructive && safe;
+}
+
+// `uv run <tool>` and `npx <tool>` are the same command as `<tool>`; a repo that runs its
+// suite through a package manager should get the same answer as one that calls the tool
+// directly. Only the flags those wrappers accept *before* the command are consumed, so
+// `uv run python -c '…'` unwraps to `python -c '…'`, which the allowlist does not know and
+// therefore refuses. The veto list still sees the whole original line.
+function unwrapRunner(command: string): string {
+	const m = command.match(/^\s*(?:uv\s+run|npx)\s+((?:--?[\w-]+(?:[= ]\S+)?\s+)*)(.*)$/);
+	return m ? m[2] : command;
 }
 
 // ---------------------------------------------------------------------------

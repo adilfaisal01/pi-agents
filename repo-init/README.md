@@ -61,7 +61,7 @@ only the exact string `claude` selects the other spec.
 It ships with the package; nothing to add:
 
 ```bash
-pi install git:github.com/adilfaisal01/pi-agents@v0.3.0
+pi install git:github.com/adilfaisal01/pi-agents@v0.3.1
 ```
 
 Run `/reload` after installing or editing the template in an active session. The

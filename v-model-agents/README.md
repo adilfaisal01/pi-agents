@@ -37,7 +37,7 @@ pi -e <this repo>          # try them for one session, no settings change
 
 Everything about the modes — the override layers, every `config.json` key, the keybinding
 map, and the limits of what a mode can enforce — is in **[`modes/README.md`](modes/README.md)**.
-Verify them with no model and no session: `./modes/check.sh` (tsc + 163 assertions).
+Verify them with no model and no session: `./modes/check.sh` (tsc + 178 assertions).
 
 ## Repo map
 

@@ -33,7 +33,7 @@ Provenance and imported commits: [NOTICES.md](NOTICES.md).
 ### From git — the supported channel
 
 ```bash
-pi install git:github.com/adilfaisal01/pi-agents@v0.3.0
+pi install git:github.com/adilfaisal01/pi-agents@v0.3.1
 ```
 
 That is one package, and one entry in `pi list`: both extensions (the modes, the `subagent`

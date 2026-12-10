@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.3.1] - 2026-12-09
+
+- **The read-only shell can now run a suite the way a repo runs it.** `bash: "safe"` allowed
+  `pytest`, `cargo test` and `npm test` but nothing a real repository usually invokes: no
+  `uv run pytest`, no `pnpm --filter api test`, no `cargo nextest run`, no `vitest`/`jest`
+  outside a package script, and no wrapper script at all — so a `test` lane could not run
+  the suite it exists to run. Added: a runner-unwrapping step (`uv run TOOL` and `npx TOOL`
+  are unwrapped to `TOOL`, consuming only the flags those wrappers take before the command,
+  so `uv run python -c '…'` still resolves to something the allowlist refuses), `cargo
+  nextest run`, bare `vitest` / `jest`, `bun test`, a leading `--filter PKG` on an
+  `npm`/`pnpm`/`yarn` script, and the repo's own wrapper — `bash scripts/test.sh` or
+  `./scripts/run-lint.sh`, accepted only when the path names a test/spec/check/lint/verify
+  word and ends in `.sh`, with chains and redirects excluded from the match.
+- The veto list is unchanged and still evaluated on the whole original line, so a redirect,
+  an install, `git add`/`commit`/`push`, or an auto-rewriter still refuses the line even
+  when the wrapped command would have been allowed.
+- Selftest: 178 assertions (was 163), including fifteen for the runner cases — the ten that
+  must run, and the eight that must still be refused.
+
 ## [0.3.0] - 2026-12-09
 
 - **The forge is gone.** `forge/` (the five skills, four role contracts, the templates, the
