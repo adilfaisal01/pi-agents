@@ -24,7 +24,9 @@
  *     the test surface, test writes the test surface and never source. The list is
  *     identical in both (build's `writeDeny`, test's `writeScope`), and a scope entry may
  *     be a GLOB (a double-star plus a pattern, e.g. "**" and then "*.test.ts"), because
- *     the test surface is a file shape as often as it is a directory.
+ *     the test surface is a file shape as often as it is a directory. Both lanes keep the
+ *     unrestricted shell as of 0.3.2, so the boundary is enforced on the write tools and
+ *     stated in the contract — a redirect can cross it in either direction.
  *   - the remote is reachable from every mode: `mcp__github` is in every mode's tool
  *     set, and oracle/plan list `github` in `mcpReadOnly`, so their calls into it are
  *     refused at tool_call unless the operation is a read (get_/list_/search_). `gh`
@@ -180,11 +182,13 @@ const DEFAULTS: Config = {
 			color: "success",
 			tools: ["read", "grep", "find", "ls", "edit", "write", "todo", "bash", "mcp__github"],
 			// The mirror of build: exactly what build may never write, and nothing else.
-			// `bash: "safe"` completes the trade — build keeps the unrestricted shell and no
-			// test writes, test keeps the test writes and a read-only shell, so neither lane
-			// reaches the other's paths through a redirect.
+			// The shell is unrestricted here too, because a suite is run the way the repo
+			// runs it (`uv run`, `pnpm --filter`, `cargo nextest`, a wrapper script) and the
+			// allowlist kept refusing the one command the lane exists to run. The trade is
+			// named in prompts/test.md: the boundary is the write tools plus the contract,
+			// not the shell.
 			writeScope: TEST_SURFACE,
-			bash: "safe",
+			bash: "all",
 			keepExtensions: true,
 		},
 		yolo: {

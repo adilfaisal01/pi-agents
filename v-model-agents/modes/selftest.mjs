@@ -390,8 +390,10 @@ ok(
 	String(r?.reason).includes("tests") && String(r?.reason).includes(".test."),
 	String(r?.reason),
 );
-// The shell completes the trade: build has the unrestricted shell and no test writes;
-// test has the test writes and no shell escape into source.
+// The shell is the OTHER half of the pair, and since 0.3.2 it is no longer the enforcing
+// half: `test` runs the unrestricted shell so it can invoke a suite the way the repo does.
+// What still holds here is the write-tool boundary asserted above; the redirects the
+// allowlist used to refuse now run, and the contract is what says not to use them.
 r = await call("bash", { command: "pytest tests/ -q" });
 ok("test runs the suite", r === undefined, String(r?.reason ?? ""));
 // …and it runs it the way the repo actually does, not only as a bare `pytest`: the runner is
@@ -413,16 +415,12 @@ for (const cmd of [
 }
 for (const cmd of [
 	"echo x > src/app.py",
-	"rm -rf tests",
 	"git commit -am wip",
-	"bash scripts/deploy.sh",
-	"./scripts/release.sh --now",
 	"uv run python -c 'open(\"src/app.py\",\"w\")'",
-	"uv run pytest && rm -rf tests",
 	"bash -c 'cat > src/app.py'",
 ]) {
 	r = await call("bash", { command: cmd });
-	ok(`test refuses a shell write: ${cmd}`, r?.block === true, String(r?.reason ?? ""));
+	ok(`test's shell is unrestricted, so it runs: ${cmd}`, r === undefined, String(r?.reason ?? ""));
 }
 r = await call("mcp__github", { tool: "get_pull_request", args: { pull_number: 12 } });
 ok("test reads the remote", r === undefined, String(r?.reason ?? ""));
@@ -588,15 +586,18 @@ ok(
 	JSON.stringify(shipped.order),
 );
 // The pair, stated as a property rather than as two lists that can drift: whatever build
-// may never write is exactly what test may write, and the shells mirror it.
+// may never write is exactly what test may write.
 ok(
 	"build and test are one list seen from two sides",
 	JSON.stringify(shipped.modes.build?.writeDeny) === JSON.stringify(shipped.modes.test?.writeScope),
 	`build.writeDeny=${JSON.stringify(shipped.modes.build?.writeDeny)} test.writeScope=${JSON.stringify(shipped.modes.test?.writeScope)}`,
 );
+// 0.3.2 gave `test` the unrestricted shell as well, which is why the scope equality above
+// is now the only structural half of the pair: both lanes can redirect, neither can use a
+// write tool outside its scope.
 ok(
-	"build keeps the unrestricted shell, test keeps the read-only one",
-	shipped.modes.build?.bash === "all" && shipped.modes.test?.bash === "safe",
+	"both lanes keep the unrestricted shell",
+	shipped.modes.build?.bash === "all" && shipped.modes.test?.bash === "all",
 	`build=${shipped.modes.build?.bash} test=${shipped.modes.test?.bash}`,
 );
 // Every mode ships the contract it is told by, so none can be left without one.

@@ -8,7 +8,7 @@ policy, its own write scope, its own system-prompt contract, and optionally its 
 | `oracle` | nothing in the repo | read-only + execute-class + `gh` reads | read | reading, audits, evidence — the default for a fresh session |
 | `plan` | `docs/**` only — the plan itself is the `todo` list | read-only + execute-class + `gh` reads | read | producing a written plan, not a conversation |
 | `build` | source, never the test surface | unrestricted | read and write | implementing |
-| `test` | the test surface (`tests/`, `spec/`, `conftest.py`, `pyproject.toml`, the runner configs, and colocated test files by glob), never source | read-only + execute-class + `gh` reads | read and write | writing and running the tests a `build` lane may not touch |
+| `test` | the test surface (`tests/`, `spec/`, `conftest.py`, `pyproject.toml`, the runner configs, and colocated test files by glob), never source | unrestricted | read and write | writing and running the tests a `build` lane may not touch |
 | `yolo` | anything | unrestricted | read and write | experiments; not a delivery mode |
 
 `mcp__github` is in every mode's tool set and `gh`'s read subcommands are on the safe shell
@@ -19,8 +19,10 @@ name — a PR's diff and a merge arrive through the same proxy tool.
 `build` and `test` are one boundary seen from two sides: `build` writes source and may never
 write a test, `test` writes a test and may never write source. It is the same list in both
 places (`build`'s `writeDeny`, `test`'s `writeScope`), and the selftest asserts the two are
-equal, so the lanes cannot drift. Their shells mirror it: `build` has the unrestricted shell
-and no test writes, `test` has the test writes and a read-only shell.
+equal, so the lanes cannot drift. The boundary is the write tools and the contract, not the
+shell — **both lanes keep the unrestricted shell**, because a suite is run through `uv run`, a
+package-manager filter or the repo's own wrapper as often as through a bare `pytest`, and the
+allowlist kept refusing the one command the lane exists to run.
 
 `alt+a` cycles, `Ctrl+1..5` jump (`oracle` / `plan` / `build` / `test` / `yolo`),
 `Ctrl+Shift+M` toggles oracle ↔ build. `/mode` opens a menu, `/mode <name>` switches,
@@ -37,7 +39,7 @@ pi -e <this repo>          # try them for one session, no settings change
 
 Everything about the modes — the override layers, every `config.json` key, the keybinding
 map, and the limits of what a mode can enforce — is in **[`modes/README.md`](modes/README.md)**.
-Verify them with no model and no session: `./modes/check.sh` (tsc + 178 assertions).
+Verify them with no model and no session: `./modes/check.sh` (tsc + 174 assertions).
 
 ## Repo map
 

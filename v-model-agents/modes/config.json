@@ -121,7 +121,7 @@
         "**/*.test.*",
         "**/*.spec.*"
       ],
-      "bash": "safe",
+      "bash": "all",
       "keepExtensions": true,
       "promptFile": "prompts/test.md"
     },

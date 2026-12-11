@@ -40,7 +40,7 @@ what you do in them.
 | `oracle` | nothing in the repo | read-only + execute-class + `gh` reads | read | reading, audits, evidence — the default for a fresh session |
 | `plan` | `docs/**` only — the plan itself is the `todo` list | read-only + execute-class + `gh` reads | read | producing a plan as dated todo items, not a prose answer |
 | `build` | source, never the test surface | unrestricted | read and write | implementing |
-| `test` | the test surface, never source | read-only + execute-class + `gh` reads | read and write | writing and running the tests a `build` lane may not touch |
+| `test` | the test surface, never source | unrestricted | read and write | writing and running the tests a `build` lane may not touch |
 | `yolo` | anything | unrestricted | read and write | experiments; not a delivery mode |
 
 The remote is part of every mode's tool set: `mcp__github` (one namespace proxy per server,
@@ -55,12 +55,16 @@ source. The list is **the same list in both places** — `build`'s `writeDeny` a
 `writeScope` — so the two cannot drift apart, and the selftest asserts that they are equal
 rather than asserting two lists separately.
 
-Why a mode and not an instruction: the pair is only worth anything if the agent **cannot**
-reach the other lane, because that is what stops "get to green by editing whichever side is
-easier". A test lane that can edit the implementation can make any suite pass; a build lane
-that can edit the assertion can make any change look correct. The shells complete the pair —
-`build` has the unrestricted shell and no test writes, `test` has the test writes and a
-read-only shell, so neither lane reaches the other's paths through a redirect.
+Why a mode and not an instruction: the pair is worth something only when the agent
+**cannot** reach the other lane with a tool it is offered, because that is what stops "get to
+green by editing whichever side is easier". A test lane that can edit the implementation can
+make any suite pass; a build lane that can edit the assertion can make any change look
+correct. That guarantee is the write scope, and it is the only structural half left: **both
+lanes keep the unrestricted shell** as of 0.3.2, because a suite is run through `uv run`, a
+package-manager filter or the repo's own wrapper as often as through a bare `pytest`, and the
+allowlist kept refusing the one command the lane exists to run. A redirect can therefore cross
+the pair in either direction, and what holds there is the contract in `prompts/test.md`, which
+says not to use one.
 
 A scope entry is a path **prefix** or a **glob**: `tests` covers `tests/x.py`, and a double
 star plus a pattern covers a file shape, which is how colocated suites (`src/app.test.ts`,
@@ -264,11 +268,11 @@ precedence, and the drift audit end to end.
 
 - **Path scoping covers `write`/`edit` tool calls, not shell redirection.** In a `safe`
   shell the redirect is refused anyway; in `all` it is not. A mode that must be
-  structurally unable to write needs `bash: "safe"` or `"none"`. This is also the one hole
-  in the `build`/`test` pair: `test` closes it with a safe shell, but `build` keeps the
-  unrestricted one, so a `build` session can still rewrite a test through a redirect. What
-  holds regardless is the refusal a model actually sees — the tool guard — and the review
-  that catches the rest. A session that must not write at all needs `bash: "safe"`.
+  structurally unable to write needs `bash: "safe"` or `"none"`. The `build`/`test` pair no
+  longer has a safe shell on either side, so the pair is a scope plus a contract rather than
+  a wall: either lane can rewrite the other's files through a redirect. What holds
+  regardless is the refusal a model actually sees — the tool guard — and the review that
+  catches the rest. A session that must not write at all needs `bash: "safe"`.
 - **The audit is report-only.** It names the tracked files a command changed and raises a
   toast; nothing is reverted.
 - **`keepExtensions: true` includes every extension tool**, including ones that write (a

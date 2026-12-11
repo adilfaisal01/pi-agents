@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.3.2] - 2026-12-11
+
+- **`test` swaps the read-only shell for the full one.** The lane exists to run a suite, and an
+  allowlist of runner names is always one repository behind: `./gradlew test`, `ctest`,
+  `pnpm -r test`, a wrapper that is not a `.sh`, a tool installed for this run. Each miss is a
+  hard stop inside the one mode whose whole job is to run things, and 0.3.1's runner work was
+  the list growing without the misses stopping. `test` now ships `bash: "all"`, like `build`,
+  and its contract says so: the shell is unrestricted because the suite has to run, and not
+  changing source through it is the rule the lane keeps.
+- **What this costs, stated plainly.** The `build`/`test` pair was the one boundary with a
+  structural half on each side: the write scope in the tools and the allowlist in the shell.
+  Now it is the write scope plus the contract. A `test` session can redirect into source
+  exactly as a `build` session can redirect into a test, so the pair stops being a wall and
+  becomes a refusal the model sees plus a review of the diff. Anyone who needs the old
+  guarantee should keep `bash: "safe"` in their profile override — the allowlist, 0.3.1's
+  runner work included, is untouched and still what `oracle` and `plan` run.
+- Docs follow the profile rather than lagging it: the mode table and the "one boundary, two
+  lanes" section in both READMEs, the limits section (which named the safe shell as what
+  closed the pair), `prompts/test.md` (its no-shell-write and no-install rules were true only
+  under the allowlist), and the fallback `DEFAULTS` in `index.ts`, so a missing `config.json`
+  no longer lands a `test` session in the old policy.
+- Selftest: 174 assertions (was 178). The eight "`test` refuses a shell write" cases are gone
+  because the shell no longer refuses them, replaced by four that assert the redirects run and
+  one that states the new property of the pair — both lanes keep the unrestricted shell, and
+  the scope equality is what is left of the boundary.
+
 ## [0.3.1] - 2026-12-09
 
 - **The read-only shell can now run a suite the way a repo runs it.** `bash: "safe"` allowed
