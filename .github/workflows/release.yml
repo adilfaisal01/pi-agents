@@ -1,0 +1,79 @@
+name: release
+
+# Every v* tag is a GitHub release.
+#
+# Distribution is a git tag (`pi install git:github.com/adilfaisal01/pi-agents@vX.Y.Z`),
+# so pushing a tag is the whole release ritual. This workflow turns that push
+# into a release whose notes are the matching section of CHANGELOG.md. The notes
+# are read from the tagged commit, so the changelog must already contain the
+# version section when the tag is cut.
+#
+# Re-running is idempotent: if the release already exists its notes are
+# refreshed rather than failing on "release already exists".
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # gh release create/edit
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Actions are pinned to commit SHAs: a tag can be repointed at other code.
+      # The trailing comment names the release — bump both together (both v6).
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Version matches the tag
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} != package.json ${pkg}"
+            exit 1
+          fi
+          echo "tag ${GITHUB_REF_NAME} -> version ${pkg}"
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}" node - <<'EOF' > release-notes.md
+          const fs = require('node:fs');
+          const version = process.env.version;
+          const md = fs.readFileSync('CHANGELOG.md', 'utf8');
+          const sections = {};
+          let cur = null;
+          for (const line of md.split('\n')) {
+            const m = line.match(/^## \[([^\]]+)\][^\n]*$/);
+            if (m) { cur = m[1]; sections[cur] = []; continue; }
+            if (cur) sections[cur].push(line);
+          }
+          const body = (sections[version] || []).join('\n').trim();
+          process.stdout.write((body || `Release ${process.env.GITHUB_REF_NAME}`) + '\n');
+          EOF
+          if [ ! -s release-notes.md ] || [ "$(cat release-notes.md)" = "Release ${GITHUB_REF_NAME}" ]; then
+            echo "::warning::no CHANGELOG.md section for ${GITHUB_REF_NAME}; using a placeholder body"
+          fi
+
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME exists; refreshing notes"
+            gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" \
+              --title "$GITHUB_REF_NAME" \
+              --notes-file release-notes.md
+          fi
