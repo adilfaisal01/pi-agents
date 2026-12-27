@@ -1,0 +1,14 @@
+[Unit]
+Description=Sync Pi's ollama-cloud model list with Ollama Cloud
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The key lives here (0600) so the service does not depend on a shell rc file.
+EnvironmentFile=-%h/.config/ollama-cloud-sync/env
+ExecStart=%h/.local/bin/ollama-cloud-sync sync
+SuccessExitStatus=0
+TimeoutStartSec=900
+Nice=10
+IOSchedulingClass=idle
