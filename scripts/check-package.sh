@@ -53,6 +53,12 @@ run "pi-subagent: the LOCAL changes" pi-subagent/check.sh
 run "task-queue: /queue alias" task-queue/check.sh
 run "review-lanes: worktree assertion" review-lanes/check.sh
 run "review-gate: stub-lane suite" review-gate/check.sh
+run "ollama-sync: /ollama-sync wrapper" ollama-sync/check.sh
+if python3 -c 'import pytest' 2>/dev/null; then
+	run "ollama-cloud-sync: pytest + ruff + units" ollama-cloud-sync/check.sh
+else
+	printf '  skip  %s (pytest missing)\n' "ollama-cloud-sync: pytest + ruff + units"
+fi
 
 echo
 if [ "$FAILED" -eq 0 ]; then

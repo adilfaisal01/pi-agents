@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.4] - 2026-12-27
+
+- **The ollama-cloud model sync is now part of the package, reachable as `/ollama-sync`.**
+  `ollama-cloud-sync/` (the Python CLI + daily systemd timer that keeps the `ollama-cloud`
+  block of `~/.pi/agent/models.json` equal to the models Ollama Cloud serves) is imported as
+  a fifth git subtree, and a new `ollama-sync/` extension exposes its `status`, `check` and
+  `sync` commands as a slash command: `/ollama-sync [status|check|sync] [--dry-run …]`. The
+  bare command is `status` (read-only); `sync` reconciles. The wrapper spawns
+  `python3 -m ollama_cloud_sync` from the vendored source and maps the CLI's exit codes
+  (0/1/2/3) to info/warning/error notifications.
+- **The systemd timer stays a manual one-time step.** The pi package never enables a
+  systemd unit: `./ollama-cloud-sync/install.sh` links the CLI to `~/.local/bin`, writes the
+  `0600` API-key env file and enables the daily timer. Until it (or a key in the
+  environment) is present, `/ollama-sync sync` reports exit 3.
+- **Manifest and gate follow.** `package.json` declares `./ollama-sync/index.ts` as the fifth
+  extension and ships `ollama-cloud-sync/` (with `.ruff_cache`/`.egg-info` excluded and
+  asserted absent by `check-manifest.mjs`). `scripts/check-package.sh` runs
+  `ollama-sync/check.sh` and the imported `ollama-cloud-sync/check.sh`, the latter guarded on
+  `pytest` being importable so a pytest-less machine skips it instead of failing the
+  package gate.
+- Selftest: 54 assertions for the wrapper (argv grammar, PYTHONPATH target, exit-code →
+  notification mapping, headless stderr, and a real `--version` spawn of the vendored CLI).
+
 ## [0.3.3] - 2026-12-26
 
 - **A fresh session starts in `plan`.** Opening pi lands in a mode that writes the plan

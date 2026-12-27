@@ -106,7 +106,7 @@ for (const rel of Object.values(pkg.bin ?? {})) ok(`packed: bin ${rel}`, covered
 ok("packed: README.md", packed.includes("README.md"));
 ok("packed: LICENSE", packed.includes("LICENSE"));
 ok("packed: CHANGELOG.md", packed.includes("CHANGELOG.md"));
-for (const forbidden of [".git/", "node_modules/", "review-work/", "__pycache__/", ".pytest_cache/"]) {
+for (const forbidden of [".git/", "node_modules/", "review-work/", "__pycache__/", ".pytest_cache/", ".ruff_cache/"]) {
 	ok(`packed: no ${forbidden}`, !packed.some((entry) => entry.includes(forbidden)));
 }
 for (const pattern of [/\.pyc$/, /\.tgz$/, /(^|\/)\.DS_Store$/]) {

@@ -1,7 +1,7 @@
 # pi-agents — agent and workflow tooling
 
 One repo, per-prefix `git subtree add`: `v-model-agents/`, `code-review-swarm/`,
-`pi-subagent/`, `review-lanes/`, `review-gate/`. One deliberate exception: `pi-tui-prompt-box/`
+`pi-subagent/`, `review-lanes/`, `review-gate/`, `ollama-cloud-sync/`. One deliberate exception: `pi-tui-prompt-box/`
 is a **fork** of a third-party pi package, not a subtree — there is no upstream to merge, so
 local changes are made in place under its own licence (see `NOTICES.md`). It ships with the
 package: the root manifest declares `./pi-tui-prompt-box/src/index.ts` and `files` carries the
@@ -31,7 +31,18 @@ repository and nothing here depends on them:
 ## Verify before claiming
 
 `v-model-agents/check.sh`, `code-review-swarm/scripts/selftest.sh [--live]`,
-`review-lanes/check.sh`, `review-gate/check.sh` (72 stub cases, no model calls).
+`review-lanes/check.sh`, `review-gate/check.sh` (72 stub cases, no model calls),
+`ollama-sync/check.sh`, `ollama-cloud-sync/check.sh` (Python suite + ruff + units;
+`scripts/check-package.sh` gates the last on `pytest` being importable).
+
+## ollama-sync wraps the vendored CLI
+
+`ollama-sync/index.ts` is a pi extension (a slash command) that spawns `python3 -m
+ollama_cloud_sync` from `ollama-cloud-sync/src`; it does not re-implement the sync or import
+from it. The sibling path `../ollama-cloud-sync/src` is the contract — both prefixes ship in
+the same package, so it holds for a git tag install. The systemd timer is never
+auto-enabled: the one-time `./ollama-cloud-sync/install.sh` links the CLI, writes the 0600
+key file and enables the timer, and the README says so.
 
 ## Rules
 

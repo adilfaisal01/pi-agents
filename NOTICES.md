@@ -1,8 +1,9 @@
 # Provenance
 
 This repository was created on 2026-11-13 by merging four existing repositories with
-`git subtree add`, so each directory keeps its original commit history, authorship and
-dates. No source file was modified by the merge.
+`git subtree add`, and `ollama-cloud-sync/` was added the same way on 2026-12-27, so each
+directory keeps its original commit history, authorship and dates. No source file was
+modified by the merge.
 
 | Prefix | Source | Imported commit |
 | --- | --- | --- |
@@ -10,10 +11,12 @@ dates. No source file was modified by the merge.
 | `code-review-swarm/` | `git@github.com:adilfaisal01/code-review-swarm.git` | `92f2068ca6616a81486e74b4ba4a6309b25b146e` |
 | `pi-subagent/` | `git@github.com:adilfaisal01/pi-subagent.git` | `0be758400ef0c4513fc70b964c0336ebed84f132` |
 | `review-lanes/` | `git@github.com:adilfaisal01/review-lanes.git` | `a18432603c6b2df644b7ffbed50fa98a43b9ab41` |
+| `ollama-cloud-sync/` | `git@github.com:adilfaisal01/ollama-cloud-sync.git` | `200582b43991ad8b85c0cf84a57902e095970750` |
 
-`review-gate/` was written in this workspace rather than imported, so its history is the
-workspace's own. The original repositories remain in place untouched; this repository is
-the workspace going forward.
+`review-gate/` and `ollama-sync/` (the `/ollama-sync` wrapper around the vendored CLI)
+were written in this workspace rather than imported, so their history is the workspace's
+own. The original repositories remain in place untouched; this repository is the
+workspace going forward.
 
 ## Third-party notes
 
@@ -41,17 +44,19 @@ shows only the join commit and `git log --follow` does not cross a subtree merge
 imported commits contain the files at their original root paths, not under the prefix.
 
 ```bash
-# The four imported tips, by the SHAs in the table above
+# The five imported tips, by the SHAs in the table above
 git log --oneline 243e0ae    # v-model-agents
 git log --oneline 92f2068    # code-review-swarm
 git log --oneline 0be7584    # pi-subagent
 git log --oneline a184326    # review-lanes
+git log --oneline 200582b    # ollama-cloud-sync
 
 # Same thing structurally: second parent of each join commit = imported tip
 git log --oneline a156b25^2  # v-model-agents
 git log --oneline 033756d^2  # code-review-swarm
 git log --oneline c1ff905^2  # pi-subagent
 git log --oneline 1db67d5^2  # review-lanes
+git log --oneline 2ac1cd1^2  # ollama-cloud-sync
 
 # Whole workspace, newest first
 git log --oneline

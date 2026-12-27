@@ -2,7 +2,7 @@
 
 One workspace for the Pi agent tools: per-mode permissions, a two-model code review, the
 `subagent` dispatch tool, a review gate, a lane-provisioning helper, a todo-driven task
-queue, and `/init`.
+queue, an ollama-cloud model sync, and `/init`.
 
 | Directory | What it is |
 | --- | --- |
@@ -11,20 +11,23 @@ queue, and `/init`.
 | [`pi-subagent/`](pi-subagent/) | The `subagent` tool extension (isolated child `pi` processes, per-agent model pins, a `subagent-models.json` role→model map, a write-scope post-check) |
 | [`pi-tui-prompt-box/`](pi-tui-prompt-box/) | The boxed prompt input, forked from [pi-tui-prompt-box](https://github.com/dimk90/pi-tui-prompt-box) 0.3.0 to show the agent mode and its colour (see its `README.md`) — shipped by this package, not installed separately |
 | [`task-queue/`](task-queue/README.md) | `/queue <task>`: the slash-command form of `Alt+Enter`. Queues a task as pi's native follow-up and asks the agent to add it to its todo list — a thin alias, not a second queue |
+| [`ollama-sync/`](ollama-sync/README.md) | `/ollama-sync status\|check\|sync`: the slash-command face of the vendored `ollama-cloud-sync` CLI |
+| [`ollama-cloud-sync/`](ollama-cloud-sync/README.md) | Python CLI + daily systemd timer: keeps the `ollama-cloud` block of `models.json` equal to the models Ollama Cloud serves |
 | [`repo-init/`](repo-init/README.md) | `/init` — writes a repo's `AGENTS.md`. `/init` (or `/init house`) emits the house digest: read-first, verify commands, rules, traps. `/init claude` emits Claude-Code-style discovery with model-chosen sections. Both write the same file; a prompt template, not an extension |
 | [`review-lanes/`](review-lanes/) | Lane provisioning: a checkout at a commit, and proof the code it ran came from there |
 | [`review-gate/`](review-gate/) | `swarm-gate`: turns the swarm into an exit code, with a loop guard and a round budget |
 
-Four are imported repositories, preserved with their own history (git subtree);
-`review-gate/`, `task-queue/`, `repo-init/` and the package-level scripts and manifest were
-written in this tree; and `pi-tui-prompt-box/` is a fork of a third-party package, changed in
-place. Every script derives its own paths, so nothing depends on where the checkout lives.
-Provenance and imported commits: [NOTICES.md](NOTICES.md).
+Five are imported repositories, preserved with their own history (git subtree);
+`review-gate/`, `task-queue/`, `repo-init/`, `ollama-sync/` and the package-level scripts
+and manifest were written in this tree; and `pi-tui-prompt-box/` is a fork of a third-party
+package, changed in place. Every script derives its own paths, so nothing depends on where
+the checkout lives. Provenance and imported commits: [NOTICES.md](NOTICES.md).
 
 ## Requirements
 
 - `pi` on `PATH`, with at least one provider configured (the review needs two model ids)
-- `bash`, `git`, `python3` for the gate and the self-tests
+- `bash`, `git`, `python3` ≥ 3.10 for the gate, the self-tests and `ollama-cloud-sync`
+- `pytest` only for the `ollama-cloud-sync` Python suite (the package gate skips it when absent)
 - `node` ≥ 23 for the mode self-tests (optional — pi loads the extension itself)
 - `uv` only for `review-lanes --install`
 
@@ -33,12 +36,12 @@ Provenance and imported commits: [NOTICES.md](NOTICES.md).
 ### From git — the supported channel
 
 ```bash
-pi install git:github.com/adilfaisal01/pi-agents@v0.3.2
+pi install git:github.com/adilfaisal01/pi-agents@v0.3.4
 ```
 
-That is one package, and one entry in `pi list`: both extensions (the modes, the `subagent`
-tool, and the prompt box), both skills, the `/review` and `/init` templates, and the two
-review lane agents. Nothing is installed by path,
+That is one package, and one entry in `pi list`: the extensions (the modes, the `subagent`
+tool, the prompt box, `/queue` and `/ollama-sync`), both skills, the `/review` and `/init`
+templates, and the two review lane agents. Nothing is installed by path,
 including `pi-tui-prompt-box/` — the fork is declared in the manifest like the rest. It is
 cloned to
 `~/.pi/agent/git/github.com/adilfaisal01/pi-agents` and pinned to the tag — `pi update
@@ -80,7 +83,7 @@ version this repo is at.
 One entry, the repository root — the same manifest the tag ships:
 
 ```bash
-pi install "$PWD"                       # modes + subagent + prompt box + skills + /review + /init
+pi install "$PWD"                       # modes + subagent + prompt box + /queue + /ollama-sync + skills + /review + /init
 ```
 
 A checkout install loads the files as they are on disk, so an edit is live after `/reload`;
@@ -155,6 +158,45 @@ It is not part of `@adilfaisal01/pi-agents`, so the install above does not pull 
 installing it changes nothing on its own — you (or a prompt you write) drive the loop, and
 the gate fires on a finished change either way.
 
+## Ollama Cloud model sync (`/ollama-sync`)
+
+`ollama-cloud-sync/` keeps the `ollama-cloud` provider block in `~/.pi/agent/models.json`
+equal to the models Ollama Cloud actually serves: new ids appear, vanished ids are pruned
+after a grace period, and only `contextWindow`, `reasoning` and `input` are regenerated, so
+hand-tuned fields (`maxTokens`, `samplingParams`, `inputLimits`, …) survive. A daily systemd
+user timer is what makes it automatic.
+
+```bash
+./ollama-cloud-sync/install.sh   # one-time: link the CLI, write the 0600 key file, enable the timer
+ollama-cloud-sync status         # last recorded run
+ollama-cloud-sync check          # exit 1 when models.json is stale (writes nothing)
+ollama-cloud-sync sync           # reconcile now
+```
+
+Inside pi, the same three commands are a slash command:
+
+```text
+/ollama-sync                 # status (read-only; the bare command never writes)
+/ollama-sync check           # dry run, exit 1 on drift
+/ollama-sync sync            # reconcile and rewrite models.json
+/ollama-sync sync --dry-run  # show what a sync would change
+```
+
+A git install puts nothing on `PATH`, and the package ships the Python source rather than
+an installed CLI: `/ollama-sync` runs `python3 -m ollama_cloud_sync` directly with
+`ollama-cloud-sync/src` on `PYTHONPATH`, whether or not `install.sh` has run. The one-time
+`install.sh` is still what turns on the timer and writes `~/.config/ollama-cloud-sync/env`
+(mode 0600); the pi package never auto-enables a systemd unit. The wrapper never holds the
+API key — the subprocess inherits pi's environment and the CLI falls back to that env file
+(or `OLLAMA_CLOUD_SYNC_API_KEY` / `OLLAMA_API_OPENCODE_KEY`). Until a key is available,
+the command reports exit 3 (API failure).
+
+`install.sh` runs a dry run first and refuses to enable the timer if it fails, so a bad key
+surfaces immediately. Uninstall steps and the CLI's own flags/config (`--dry-run`, `--json`,
+`--exclude`, `--pin`, `--grace`, `prune_grace`, `name_overrides`, …) are in
+[`ollama-cloud-sync/README.md`](ollama-cloud-sync/README.md); the wrapper and its argument
+grammar are in [`ollama-sync/README.md`](ollama-sync/README.md).
+
 ## Verifying a checkout
 
 Everything below runs without dispatching a model:
@@ -165,6 +207,8 @@ bash code-review-swarm/scripts/selftest.sh   # frontmatter, lane contracts, both
 bash review-lanes/check.sh                   # syntax + lane self-test in a throwaway repo
 bash review-gate/check.sh                    # stub-lane suite: policy, exit codes, ledger, cross-file contracts
 bash task-queue/check.sh                     # /queue: delivery mode, the todo instruction, and that it stays an alias
+bash ollama-sync/check.sh                    # /ollama-sync: argv grammar, PYTHONPATH, exit-code mapping
+bash ollama-cloud-sync/check.sh              # Python suite + ruff + systemd units (pytest-gated in check-package.sh)
 bash scripts/check-package.sh                # everything above, plus manifest and packed-tarball checks
 ```
 
