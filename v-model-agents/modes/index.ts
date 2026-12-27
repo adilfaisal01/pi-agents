@@ -132,7 +132,7 @@ const TEST_SURFACE = [
 
 const DEFAULTS: Config = {
 	cycleKey: "alt+a",
-	default: "oracle",
+	default: "plan",
 	order: ["oracle", "plan", "build", "test", "yolo"],
 	// These entries are a FALLBACK for a missing or unreadable config.json; the shipped
 	// profile is config.json, which `loadConfig` layers on top whenever it loads. Keep the
