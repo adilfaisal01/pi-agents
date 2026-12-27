@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.3.3] - 2026-12-26
+
+- **A fresh session starts in `plan`.** Opening pi lands in a mode that writes the plan
+  (the `todo` list, plus `docs/**`) and leaves source alone, instead of in the read-only
+  `oracle`. Every mode is still one keystroke away (`alt+a`, `Ctrl+1..5`, `/mode <name>`),
+  and a resumed session keeps the mode it was in — only a brand-new session takes the
+  default. A user who wants the old behaviour sets `"default": "oracle"` in
+  `~/.pi/agent/agent-modes.json`; nothing else changes.
+- **The change is in the profile, not just the constant.** The first cut of this edited
+  only `DEFAULTS` in `index.ts`, which is the fallback for a missing or unreadable
+  `config.json` — the shipped profile is `config.json`, and it still said `oracle`, so an
+  install saw no difference at all. Both now say `plan`, and the selftest asserts the
+  *shipped profile's* `default` separately from the session it produces, so a change that
+  lands in the constant and never reaches an install fails instead of passing.
+- Docs follow: the mode table in both READMEs marks `plan` as the fresh-session default
+  rather than `oracle`, and `repo-init/README.md` no longer tells readers that oracle is
+  what a fresh session starts in.
+- Selftest: 176 assertions. The blocks that exercise one mode's guard now name that mode
+  (`--agent-mode`, as a user would) instead of inheriting whatever the profile defaults to,
+  so changing the default cannot silently re-point a dozen unrelated assertions at a
+  different mode — which is exactly what happened when this was first attempted.
+
 ## [0.3.2] - 2026-12-11
 
 - **`test` swaps the read-only shell for the full one.** The lane exists to run a suite, and an

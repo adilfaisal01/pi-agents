@@ -1,6 +1,6 @@
 {
   "cycleKey": "alt+a",
-  "default": "oracle",
+  "default": "plan",
   "order": [
     "oracle",
     "plan",

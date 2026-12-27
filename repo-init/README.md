@@ -42,8 +42,8 @@ only the exact string `claude` selects the other spec.
 ## Behaviour worth knowing
 
 - **It needs a write-capable mode.** The template asks the agent to use `edit`/`write`.
-  `oracle` — the default on a fresh session — drops both tools, and `plan` scopes writes
-  to `docs/**`, so `/init` is refused there. Run it in `build` or `yolo`.
+  `plan` — the default on a fresh session — scopes writes to `docs/**`, and `oracle` drops
+  both tools outright, so `/init` is refused there. Run it in `build` or `yolo`.
 - **An existing `AGENTS.md` is updated, not replaced.** The template reads it first and
   keeps what is still true. Re-running `/init` after a refactor is the intended way to
   refresh it.

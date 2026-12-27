@@ -37,8 +37,8 @@ what you do in them.
 
 | mode | writes | shell | remote | what it is for |
 | --- | --- | --- | --- | --- |
-| `oracle` | nothing in the repo | read-only + execute-class + `gh` reads | read | reading, audits, evidence — the default for a fresh session |
-| `plan` | `docs/**` only — the plan itself is the `todo` list | read-only + execute-class + `gh` reads | read | producing a plan as dated todo items, not a prose answer |
+| `oracle` | nothing in the repo | read-only + execute-class + `gh` reads | read | reading, audits, evidence |
+| `plan` | `docs/**` only — the plan itself is the `todo` list | read-only + execute-class + `gh` reads | read | producing a plan as dated todo items, not a prose answer — the default for a fresh session |
 | `build` | source, never the test surface | unrestricted | read and write | implementing |
 | `test` | the test surface, never source | unrestricted | read and write | writing and running the tests a `build` lane may not touch |
 | `yolo` | anything | unrestricted | read and write | experiments; not a delivery mode |

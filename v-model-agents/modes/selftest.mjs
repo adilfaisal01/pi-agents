@@ -167,14 +167,47 @@ ext.default(pi);
 // --- scenarios -------------------------------------------------------------
 console.log("agent-modes selftest");
 
+/**
+ * Start a fresh session already in `mode`. A brand-new session lands in the shipped
+ * default (`plan`), so a block that is about one mode's guard has to say which mode it
+ * means instead of inheriting whatever the profile happens to default to. `--agent-mode`
+ * is a door a user has too; the block that tests the flag itself is further down and
+ * keeps using `state.flag` directly.
+ */
+async function freshSessionIn(mode) {
+	state.flag = mode;
+	await handlers.get("session_start")({}, ctx);
+	await tick();
+	state.flag = "";
+}
+
 await handlers.get("session_start")({}, ctx);
 await tick(); // session_start fires setMode without awaiting it
-ok("fresh session enters the default mode", state.entries.at(-1)?.data?.mode === "oracle");
+ok(
+	"fresh session enters the shipped default (plan)",
+	state.entries.at(-1)?.data?.mode === "plan",
+	JSON.stringify(state.entries.map((e) => e.data?.mode)),
+);
+// plan is a write mode: edit/write stay in the schema and `writeScope` is what confines
+// them. Asserted here so the default cannot silently become an oracle-shaped session.
+ok(
+	"a fresh plan session keeps the write tools",
+	state.active.includes("edit") && state.active.includes("write"),
+	JSON.stringify(state.active),
+);
 ok(
 	"no model configured leaves the session model alone",
 	state.model === undefined,
 	`model=${state.model}`,
 );
+// A brand-new session has nothing to supersede, so entering the mode says nothing in the
+// conversation — the notice is for a switch, not for a start.
+ok("a fresh session says nothing in the conversation", state.messages.length === 0, JSON.stringify(state.messages));
+// The rest of this block is about oracle's tool set, so switch to it explicitly rather
+// than relying on whichever mode the profile happens to default to. A shortcut fires
+// `setMode` without awaiting it, hence the tick.
+await shortcuts.get("ctrl+1").handler(ctx); // oracle
+await tick();
 ok("oracle has no write tools", !state.active.includes("edit") && !state.active.includes("write"));
 ok("oracle keeps read-only extensions", state.active.includes("memory_search") && state.active.includes("read"));
 
@@ -215,7 +248,6 @@ ok(
 	String(contract),
 );
 ok("the section leaves pi's own sections alone", firstRun.event.systemPromptOptions.sections.preamble === "base");
-ok("a fresh session says nothing in the conversation", state.messages.length === 0, JSON.stringify(state.messages));
 
 // Overrides layer over the shipped profile, so a user never edits inside the package.
 const overrideFile = path.join(repo.dir, "agent-modes.override.json");
@@ -224,14 +256,12 @@ writeFileSync(
 	JSON.stringify({ modes: { oracle: { model: "vendor/thing" }, build: { writeDeny: ["only_this"] } } }),
 );
 process.env.PI_AGENT_MODES_CONFIG = overrideFile;
-await handlers.get("session_start")({}, ctx);
-await tick();
+await freshSessionIn("oracle");
 ok("an override file supplies a model", state.model === "thing", `model=${state.model}`);
 
 writeFileSync(overrideFile, JSON.stringify({ modes: { oracle: { model: "missing-model" } } }));
 state.toasts.length = 0;
-await handlers.get("session_start")({}, ctx);
-await tick();
+await freshSessionIn("oracle");
 ok(
 	"an unknown model warns instead of failing the switch",
 	state.toasts.some((t) => t.level === "warning") && state.entries.at(-1)?.data?.mode === "oracle",
@@ -239,8 +269,7 @@ ok(
 );
 
 delete process.env.PI_AGENT_MODES_CONFIG;
-await handlers.get("session_start")({}, ctx);
-await tick();
+await freshSessionIn("oracle");
 
 const call = (toolName, input, toolCallId = "c1") => handlers.get("tool_call")({ toolName, input, toolCallId });
 
@@ -258,8 +287,7 @@ ok(
 );
 ok("a replaced writeDeny no longer blocks the old paths", (await call("write", { path: "tests/test_app.py", content: "x" })) === undefined);
 delete process.env.PI_AGENT_MODES_CONFIG;
-await handlers.get("session_start")({}, ctx);
-await tick();
+await freshSessionIn("oracle");
 
 let r = await call("write", { path: "src/app.py", content: "x" });
 ok("oracle refuses a write", r?.block === true);
@@ -585,6 +613,10 @@ ok(
 	JSON.stringify(shipped.order) === JSON.stringify(["oracle", "plan", "build", "test", "yolo"]),
 	JSON.stringify(shipped.order),
 );
+// The profile, not the fallback `DEFAULTS` in index.ts, is what a fresh session reads —
+// so the two have to be asserted separately or a change lands in the constant and never
+// reaches an install.
+ok("the shipped profile starts in plan", shipped.default === "plan", String(shipped.default));
 // The pair, stated as a property rather than as two lists that can drift: whatever build
 // may never write is exactly what test may write.
 ok(
@@ -769,7 +801,11 @@ racePi.pi.setModel = async (model) => {
 };
 const raceExt = await import(`${path.join(HERE, "index.ts")}?race`);
 raceExt.default(racePi.pi);
+// The scenario is "oracle's slow swap is in flight when build is pressed", so the session
+// states that mode rather than inheriting the shipped default.
+race.flag = "oracle";
 await racePi.handlers.get("session_start")({}, racePi.ctx);
+race.flag = "";
 racePi.shortcuts.get("ctrl+3").handler(racePi.ctx); // build — fired while oracle's swap is in flight
 await new Promise((resolve) => setTimeout(resolve, 0));
 ok(
